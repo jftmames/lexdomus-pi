@@ -1,4 +1,7 @@
 import json
+import os
+# Los casos de prueba no escriben en el ledger de análisis reales.
+os.environ.setdefault("LEXDOMUS_LOG", "0")
 from pathlib import Path
 from app.pipeline import analyze_clause
 

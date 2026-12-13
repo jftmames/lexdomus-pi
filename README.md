@@ -1,26 +1,32 @@
 # LexDomus–PI — MVP (RAGA+MCP)
 
-**Objetivo:** asistente jurídico deliberativo para cesión/licencia de DPI con trazabilidad (EEE-Gate v2), RAG híbrido y políticas de gobernanza (AI Act).
+**Objetivo:** asistente jurídico deliberativo para cesión/licencia de DPI con trazabilidad (EEE-Gate v2), recuperación con cita al artículo y políticas de gobernanza (AI Act).
 
 ![Reforms Watch](https://github.com/jftmames/lexdomus-pi/actions/workflows/reforms-watch.yml/badge.svg)
 ![EEE Health](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jftmames/lexdomus-pi/main/data/status/eee_shield.json)
 
 
 ## Módulos
-- **verdiktia/**: descomposición y deliberación (Planner / Devil’s Advocate).
-- **lex_domus/**: RAG híbrido (BM25+denso+rerank) con filtros de `policy.yaml`.
-- **metrics_eee/**: EEE-Gate v2 (T, J, P + claridad de cita + ambigüedad) y *logs* JSONL encadenados.
-- **ui/**: app Streamlit (3 vistas: Inquiry Graph · Comparativa+fuentes · Cláusula+EEE+A2J).
+- **verdiktia/**: descomposición de la cláusula en preguntas, cada una con el artículo que la gobierna (Planner / Devil’s Advocate).
+- **lex_domus/**: recuperación BM25 sobre el corpus oficial troceado por artículos, más el artículo anclado de cada pregunta, con los filtros de `policy.yaml` (fuente, jurisdicción, cita con artículo). La búsqueda densa (FAISS) no está activa.
+- **metrics_eee/**: EEE (T trazabilidad, J justificación, P ponderación) y *ledger* JSONL encadenado con sha256.
+- **app/**: pipeline y puerta EEE (`OK` / `NO_CONCLUYENTE` con motivo).
+- **api/**: API FastAPI (`/analyze`, `/health`).
+- **web/**: interfaz Next.js.
 - **policies/**: `policy.yaml` (fuentes, vigencia, jurisdicción, privacidad).
 - **prompts/**: plantillas de *prompting* por agente.
 - **templates/**: plantillas de cláusula y resumen A2J.
 - **data/**, **indices/**: corpus e índices.
-- **tests/**: pruebas básicas.
+- **tests/**: pruebas (`python -m pytest -q tests`) y casos frontera (`python -m tests.smoke`).
 
 ## Arranque rápido (si decides ejecutarlo)
 ```bash
-pip install -r requirements.txt
-streamlit run ui/streamlit_app.py
+pip install -r requirements.txt -r requirements.api.txt
+uvicorn api.main:app --reload          # API en http://localhost:8000
+cd web && npm install && npm run dev   # interfaz en http://localhost:3000
+```
+
+Para regenerar el corpus troceado y el índice: `python scripts/ingest.py && python scripts/build_index.py`.
 
 Métricas objetivo (V1)
 
@@ -76,9 +82,9 @@ privacy:
 rag:
   retrieval:
     top_k: 8
-    hybrid: true           # BM25 + denso
-    hyde: true
-    rerank: "cross-encoder"
+    hybrid: false          # BM25 + artículo anclado de cada pregunta; el denso (FAISS) no está activo
+    hyde: false            # no implementado
+    rerank: "none"         # no implementado
   thresholds:
     min_citations: 2
     require_pinpoint: true # art./apartado/párrafo

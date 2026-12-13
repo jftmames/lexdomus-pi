@@ -34,9 +34,9 @@ privacy:
 rag:
   retrieval:
     top_k: 8
-    hybrid: true           # BM25 + denso
-    hyde: true
-    rerank: "cross-encoder"
+    hybrid: false          # BM25 + artículo anclado de cada pregunta; el denso (FAISS) no está activo
+    hyde: false            # no implementado
+    rerank: "none"         # no implementado
   thresholds:
     min_citations: 2
     require_pinpoint: true # art./apartado/párrafo

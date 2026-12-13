@@ -1,4 +1,6 @@
 import os, json, sys
+# Las evaluaciones automáticas no escriben en el ledger de análisis reales.
+os.environ.setdefault("LEXDOMUS_LOG", "0")
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

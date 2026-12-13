@@ -26,7 +26,18 @@ Qué cambia y por qué. Todo está cubierto por `tests/test_gate.py` (`python -m
 ## 4. Interfaz
 - `web/components/ResultView.tsx`: muestra el motivo de la puerta y enlaza cada cita a su artículo.
 
+## 5. Corpus limpio y troceado por artículos (segunda tanda)
+- `scripts/ingest.py` reescrito: un fragmento por artículo (o por parte de un artículo largo), con su encabezado, su etiqueta (`LPI art. 43`, `Berna art. 6bis`, `InfoSoc art. 2`, `17 USC §201(d)`), el enlace directo al artículo en el BOE (`#a43`) y las líneas exactas del fichero de origen. Identificadores estables (`es_lpi_full#art43`).
+- Fuera menús, avisos y pies de las webs (BOE, EUR-Lex, OMPI, Cornell). Las notas de modificación del BOE pasan al campo `notas` del fragmento. En EE. UU. se separa el texto legal de las notas históricas, que no se citan como ley.
+- Se retiran del corpus los extractos redactados a mano (`*_excerpt`), una página del BOE que no era la LPI (`es_lpi.txt`), un menú de la OMPI (`berne.txt`) y un duplicado (`us_usc_17.txt`). Los índices FAISS, desalineados con el corpus nuevo, se borran.
+- `scripts/fetch_corpus.py`: si una web devuelve una página sin el texto legal (EUR-Lex devolvía 0 caracteres), se conserva la copia anterior. Ya no genera extractos.
+
+## 6. Búsqueda BM25 en producción
+- `lex_domus/retriever.py` usa BM25 (rank-bm25) en memoria sobre encabezado + texto, con el tokenizador común de `lex_domus/text.py` (sin acentos, sin palabras vacías, plurales reducidos). `scripts/build_index.py` usa el mismo tokenizador.
+- Cada pregunta busca con su texto y el de la cláusula.
+- Las evaluaciones automáticas (insignia, casos frontera, evaluación con LLM) ya no escriben en el ledger, que queda para los análisis reales. La insignia se ha recalculado con el sistema actual: 80 %.
+- `tests/test_corpus.py` comprueba que no queda ruido web, que cada fragmento tiene etiqueta y enlace, y que la búsqueda encuentra el artículo correcto (LPI 14, LPI 43, Berna 6bis, InfoSoc 2, 17 USC §201).
+
 ## Pendiente
-- Búsqueda textual: sigue siendo por coincidencia de palabras; el índice BM25 ya construido no se usa.
-- Corpus: el `berne_full`, el `es_lpi` y otros documentos traen restos de menús de las webs; `eu_infosoc_full.txt` está vacío; el ingest etiqueta cada fragmento por la primera mención de un artículo (a veces una remisión).
-- README: habla de una interfaz Streamlit y de búsqueda híbrida que no existen.
+- `eu_infosoc_full.txt` sigue vacío porque EUR-Lex bloquea la descarga automática; se usa `eu_infosoc.txt`, que sí tiene el texto.
+- Búsqueda densa (FAISS) y reordenación: no activas (el servidor gratuito de Render no tiene memoria para los modelos).

@@ -2,6 +2,8 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 import json, re
 
+from lex_domus.text import tokenize
+
 ROOT = Path(__file__).resolve().parents[1]
 CHUNKS = ROOT / "data" / "docs_chunks" / "chunks.jsonl"
 
@@ -9,8 +11,8 @@ _WORD = re.compile(r"\w+", re.U)
 
 # Campos de cada chunk que forman sus metadatos (todo menos el texto).
 _META_FIELDS = (
-    "doc_id", "source", "jurisdiction", "title", "family",
-    "ref_label", "ref_url", "pinpoint", "line_start", "line_end",
+    "doc_id", "source", "jurisdiction", "title", "family", "ref_label", "heading",
+    "ref_url", "pinpoint", "line_start", "line_end", "notas",
 )
 
 # Prefijo de la referencia (en encaje_ref / ref_label) -> familia del corpus
@@ -22,7 +24,7 @@ _FAMILY_BY_PREFIX = {
 }
 
 _REF_RX = re.compile(
-    r"(LPI|Berna|InfoSoc|17\s*USC)\s*(?:art\.|§)\s*(\d+(?:bis|ter)?)(?:\s*-\s*(\d+))?",
+    r"(LPI|Berna|InfoSoc|17\s*USC)\s*(?:art\.|§)\s*(\d+(?:\s?(?:bis|ter|quater))?)(?:\s*-\s*(\d+))?",
     re.IGNORECASE,
 )
 
@@ -46,7 +48,7 @@ def _meta(rec: Dict[str, Any]) -> Dict[str, Any]:
     return {k: rec[k] for k in _META_FIELDS if k in rec}
 
 
-_CACHE: Dict[str, Any] = {"mtime": None, "chunks": []}
+_CACHE: Dict[str, Any] = {"mtime": None, "chunks": [], "bm25": None}
 
 
 def _load_chunks() -> List[Dict[str, Any]]:
@@ -66,31 +68,47 @@ def _load_chunks() -> List[Dict[str, Any]]:
                 out.append(json.loads(line))
             except Exception:
                 continue
-    _CACHE["mtime"], _CACHE["chunks"] = mtime, out
+    _CACHE["mtime"], _CACHE["chunks"], _CACHE["bm25"] = mtime, out, None
     return out
+
+
+def _bm25():
+    """Índice BM25 sobre encabezado + texto de cada fragmento. Se construye en
+    memoria a partir de chunks.jsonl (unos milisegundos) y se reutiliza."""
+    chunks = _load_chunks()
+    if _CACHE["bm25"] is None and chunks:
+        docs = [tokenize(f"{c.get('heading', '')} {c.get('text', '')}") for c in chunks]
+        try:
+            from rank_bm25 import BM25Okapi
+            _CACHE["bm25"] = BM25Okapi(docs)
+        except Exception:
+            _CACHE["bm25"] = ("overlap", [set(d) for d in docs])
+    return _CACHE["bm25"]
 
 
 def retrieve_candidates(query: str, k: int = 6) -> List[Dict[str, Any]]:
     """
-    Fallback universal: si no hay FAISS/BM25 disponibles,
-    escanea chunks.jsonl y puntúa por solapamiento de tokens.
-    Devuelve una lista de citas estilo {'text':..., 'meta':{...}}.
+    Búsqueda BM25 (rank_bm25) sobre los fragmentos del corpus. Si rank_bm25 no
+    está instalado, puntúa por términos en común. Devuelve {'text', 'meta'}.
     """
-    q_tokens = _tok(query)
-    if not q_tokens:
+    q = tokenize(query)
+    chunks = _load_chunks()
+    if not q or not chunks:
         return []
-    scored: List[Dict[str, Any]] = []
-    for rec in _load_chunks():
-        text = rec.get("text", "")
-        sc = _score(q_tokens, text)
-        if sc > 0:
-            scored.append({"text": text, "meta": _meta(rec), "_score": sc})
-
-    scored.sort(key=lambda r: r.get("_score", 0), reverse=True)
-    top = scored[:k]
-    for r in top:
-        r.pop("_score", None)
-    return top
+    index = _bm25()
+    if isinstance(index, tuple):
+        qs = set(q)
+        scores = [float(len(qs & d)) for d in index[1]]
+    else:
+        scores = list(index.get_scores(q))
+    order = sorted(range(len(chunks)), key=lambda i: scores[i], reverse=True)
+    out = []
+    for i in order[:k]:
+        if scores[i] <= 0:
+            break
+        rec = chunks[i]
+        out.append({"text": rec.get("text", ""), "meta": _meta(rec), "score": round(float(scores[i]), 3)})
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -110,14 +128,18 @@ def parse_refs(refs: str) -> List[Tuple[str, str]]:
         if end and start.isdigit():
             out.extend((family, str(n)) for n in range(int(start), int(end) + 1))
         else:
-            out.append((family, start.lower()))
+            out.append((family, re.sub(r"\s+", "", start).lower()))
     return out
 
 
 def _heading_rx(family: str, art: str) -> Optional[re.Pattern]:
     a = re.escape(art)
     if family == "LPI":
-        return re.compile(rf"(?m)^Artículo {a}\.")          # "Artículo 14. Contenido..."
+        m = re.fullmatch(r"(\d+)(bis|ter|quater|quinquies|sexies|septies)?", art)
+        if not m:
+            return None
+        suf = f" {m.group(2)}" if m.group(2) else ""
+        return re.compile(rf"(?m)^Artículo {m.group(1)}{suf}\.")  # "Artículo 14. Contenido..."
     if family == "INFOSOC":
         return re.compile(rf"(?m)^Artículo {a}\s*$")        # título en línea propia
     if family == "BERNE":
@@ -135,12 +157,18 @@ def _heading_rx(family: str, art: str) -> Optional[re.Pattern]:
 
 
 def _label(family: str, art: str) -> str:
+    if family == "LPI":
+        art = re.sub(r"^(\d+)(bis|ter|quater|quinquies|sexies|septies)$", r"\1 \2", art)
     return {
         "LPI": f"LPI art. {art}",
         "BERNE": f"Berna art. {art}",
         "INFOSOC": f"InfoSoc art. {art}",
         "USC17": f"17 USC §{art}",
     }.get(family, "")
+
+
+def _norm(label: str) -> str:
+    return re.sub(r"\s+", "", label or "").lower()
 
 
 def _match_strength(citation: Dict[str, Any], family: str, art: str) -> int:
@@ -153,7 +181,9 @@ def _match_strength(citation: Dict[str, Any], family: str, art: str) -> int:
     rx = _heading_rx(family, art)
     if rx and rx.search(citation.get("text", "") or ""):
         return 2
-    if meta.get("ref_label") == _label(family, art):
+    label = _norm(meta.get("ref_label", ""))
+    target = _norm(_label(family, art))
+    if label == target or label.startswith(target + "("):  # 17 USC §201(d) es §201
         return 1
     return 0
 

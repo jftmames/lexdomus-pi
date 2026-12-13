@@ -52,6 +52,8 @@ def health():
             "faiss": (ROOT / "indices" / "faiss.index").exists(),
             "bm25": (ROOT / "indices" / "bm25.pkl").exists(),
         },
+        # En producción: BM25 en memoria sobre chunks.jsonl + artículo anclado de cada pregunta.
+        "retrieval": "bm25+anclaje",
     }
     if HAS_MCP:
         try:

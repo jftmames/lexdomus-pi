@@ -206,7 +206,7 @@ def analyze_clause(clause: str, jurisdiction: str):
 
     # --- RAG por nodo ---
     # 1) el artículo que la pregunta declara aplicable (encaje_ref);
-    # 2) búsqueda textual: pregunta del nodo y, si no trae nada, pregunta + cláusula.
+    # 2) búsqueda BM25 con la pregunta y la cláusula (y, si no trae nada, solo la pregunta).
     per_node = []
     for node in nodes:
         if isinstance(node, dict):
@@ -215,10 +215,8 @@ def analyze_clause(clause: str, jurisdiction: str):
         else:
             q_base, refs = str(node), ""
         anchored = retrieve_by_reference(refs, k=3) if refs else []
-        tries = [
-            q_base,
-            f"{q_base}\n\n[Texto de la cláusula]\n{clause}\n\n[Jurisdicción objetivo] {jurisdiction}",
-        ]
+        # Pregunta + cláusula: los términos de la cláusula concretan la búsqueda.
+        tries = [f"{q_base} {clause}".strip(), q_base]
         used_q = q_base
         retr = {"status": "NO_EVIDENCE", "citations": []}
         for q_try in tries:
