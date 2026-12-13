@@ -32,10 +32,11 @@ def _gather_citations(per_node: List[Dict[str, Any]], max_per_node: int = 2):
             meta = c.get("meta", {})
             cites.append({
                 "id": idx,
+                "node": ((item or {}).get("node") or {}).get("pregunta", ""),
                 "title": meta.get("title", ""),
                 "source": meta.get("source", ""),
                 "jurisdiction": meta.get("jurisdiction", ""),
-                "ref": meta.get("ref_label", ""),
+                "ref": meta.get("anchor") or meta.get("ref_label", ""),
                 "url": meta.get("ref_url", ""),
                 "pinpoint": bool(meta.get("pinpoint", False)),
                 "lines": [meta.get("line_start"), meta.get("line_end")],
@@ -48,11 +49,15 @@ def _heuristic_analysis(clause: str, jurisdiction: str, per_node, flags) -> Dict
     # Ensambla un análisis mínimo usando las citas presentes
     cites = _gather_citations(per_node, max_per_node=2)
     bullets = []
+    current = None
     for ci in cites:
+        if ci.get("node") and ci["node"] != current:
+            current = ci["node"]
+            bullets.append(f"\n*{current}*")
         tag = f"[{ci['id']} {ci['jurisdiction']} {ci['ref']}]".strip()
         pin = " (pinpoint)" if ci.get("pinpoint") else ""
         bullets.append(f"- {tag}{pin}: {ci['text'][:280].strip()}…")
-    body = "\n".join(bullets) if bullets else "_No hay evidencia textual suficiente en las citas recuperadas._"
+    body = "\n".join(bullets).strip() if bullets else "_No hay evidencia textual suficiente en las citas recuperadas._"
 
     # Pros/Contras básicos a partir de flags
     pros, cons = [], []

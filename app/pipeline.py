@@ -14,9 +14,10 @@ def analyze_clause(clause: str, jurisdiction: str):
     """
     # --- Imports perezosos + fallbacks seguros ---
     try:
-        from verdiktia.inquiry_engine import decompose_clause
+        from verdiktia.inquiry_engine import decompose_clause, in_scope
     except Exception:
         decompose_clause = None
+        in_scope = None
 
     # RAG + Policy
     try:
@@ -35,17 +36,26 @@ def analyze_clause(clause: str, jurisdiction: str):
         _df_real = None
         _pa_real = None
 
-    # EEE (scoring) — firma variable
+    # EEE (scoring) y puerta. Si fallan, el resultado lo dice (no hay valor por defecto).
     try:
         from metrics_eee.scorer import score_eee as _eee_real
-    except Exception:
+        _eee_import_error = None
+    except Exception as e:
         _eee_real = None
+        _eee_import_error = f"{type(e).__name__}: {e}"
+    from app.eee_gate import apply_gate
 
-    # Logging de trazabilidad (opcional)
+    # Recuperación anclada al artículo que cada pregunta declara aplicable
+    try:
+        from lex_domus.retriever import retrieve_by_reference
+    except Exception:
+        def retrieve_by_reference(_refs, k=3): return []
+
+    # Logging de trazabilidad (ledger encadenado)
     try:
         from metrics_eee.logger import append_log
     except Exception:
-        def append_log(**_kwargs): return None
+        append_log = None
 
     # Redacción LLM (o MOCK)
     try:
@@ -76,7 +86,8 @@ def analyze_clause(clause: str, jurisdiction: str):
         except Exception:
             pass
         return {
-            "sources": {"allowed": ["BOE", "EUR-Lex", "WIPO", "USC"]},
+            "_source": "default (no se pudo cargar policies/policy.yaml)",
+            "sources": {"allowed": ["BOE", "EUR-Lex", "WIPO/OMPI", "USC (Cornell/LII)"]},
             "privacy": {"block_biometrics": True},
         }
 
@@ -94,9 +105,6 @@ def analyze_clause(clause: str, jurisdiction: str):
 
     def _safe_propose_alt(_clause, _jur=None, _flags=None):
         return ""
-
-    def _safe_eee(_per_node=None, _flags=None, _gate=None):
-        return {"T": 0.0, "J": 0.0, "P": 0.0}
 
     # --- Normalizadores/dispatchers ---
     def _normalize_retrieval(ret):
@@ -174,67 +182,39 @@ def analyze_clause(clause: str, jurisdiction: str):
                 continue
         return _safe_propose_alt(clause, jurisdiction, flags)
 
-    def _normalize_eee(ret):
-        # Devuelve dict con T, J, P (floats)
-        if isinstance(ret, dict):
-            T = float(ret.get("T", 0) or 0)
-            J = float(ret.get("J", 0) or 0)
-            P = float(ret.get("P", 0) or 0)
-            return {"T": T, "J": J, "P": P}
-        if isinstance(ret, (list, tuple)) and len(ret) >= 3:
-            try:
-                return {"T": float(ret[0]), "J": float(ret[1]), "P": float(ret[2])}
-            except Exception:
-                return {"T": 0.0, "J": 0.0, "P": 0.0}
-        if isinstance(ret, (int, float)):
-            v = float(ret)
-            return {"T": v, "J": v, "P": v}
-        return {"T": 0.0, "J": 0.0, "P": 0.0}
-
-    def _eee_dispatch(eee_fn, per_node, flags, gate):
-        """
-        Prueba, en orden:
-          score_eee(per_node=..., flags=..., gate=...)
-          score_eee(per_node, flags, gate)
-          score_eee(per_node, flags)
-          score_eee(per_node)
-          score_eee({"per_node":..., "flags":..., "gate":...})
-          score_eee()
-        """
-        if eee_fn is None:
-            return _safe_eee(per_node, flags, gate)
-        for call in (
-            lambda: eee_fn(per_node=per_node, flags=flags, gate=gate),
-            lambda: eee_fn(per_node, flags, gate),
-            lambda: eee_fn(per_node, flags),
-            lambda: eee_fn(per_node),
-            lambda: eee_fn({"per_node": per_node, "flags": flags, "gate": gate}),
-            lambda: eee_fn(),
-        ):
-            try:
-                return _normalize_eee(call())
-            except TypeError:
-                continue
-            except Exception:
-                continue
-        return _safe_eee(per_node, flags, gate)
-
     # --- Policy ---
     policy = _safe_load_policy()
 
+    # --- Flags (antes de descomponer: los riesgos detectados generan preguntas) ---
+    flags = _flags_dispatch(_df_real, clause, jurisdiction, None) or []
+
     # --- Inquiry (descomposición) ---
+    fallback_nodes = [{"pregunta": "Validez y alcance de la cláusula", "encaje_ref": "",
+                       "motivo": "descomposición no disponible"}]
     if callable(decompose_clause):
         try:
-            nodes = decompose_clause(clause, jurisdiction)
+            nodes = decompose_clause(clause, jurisdiction, flags)
+        except TypeError:
+            try:
+                nodes = decompose_clause(clause, jurisdiction)
+            except Exception:
+                nodes = fallback_nodes
         except Exception:
-            nodes = [{"title": "Cláusula", "question": "Validez y alcance", "jurisdiction": jurisdiction}]
+            nodes = fallback_nodes
     else:
-        nodes = [{"title": "Cláusula", "question": "Validez y alcance", "jurisdiction": jurisdiction}]
+        nodes = fallback_nodes
 
-    # --- RAG por nodo (2 intentos: pregunta del nodo -> cláusula completa) ---
+    # --- RAG por nodo ---
+    # 1) el artículo que la pregunta declara aplicable (encaje_ref);
+    # 2) búsqueda textual: pregunta del nodo y, si no trae nada, pregunta + cláusula.
     per_node = []
     for node in nodes:
-        q_base = node.get("question") if isinstance(node, dict) else str(node)
+        if isinstance(node, dict):
+            q_base = node.get("pregunta") or node.get("question") or ""
+            refs = node.get("encaje_ref") or ""
+        else:
+            q_base, refs = str(node), ""
+        anchored = retrieve_by_reference(refs, k=3) if refs else []
         tries = [
             q_base,
             f"{q_base}\n\n[Texto de la cláusula]\n{clause}\n\n[Jurisdicción objetivo] {jurisdiction}",
@@ -251,15 +231,16 @@ def analyze_clause(clause: str, jurisdiction: str):
             # guarda el último intento incluso si no hay evidencia (para debug)
             retr = r
             used_q = q_try
-        per_node.append({"node": node, "retrieval": retr, "used_query": used_q})
-
-    # --- Flags + Gate ---
-    flags = _flags_dispatch(_df_real, clause, jurisdiction, per_node) or []
-    gate_status = "OK" if any(
-        (it.get("retrieval", {}).get("status") == "OK" and it.get("retrieval", {}).get("citations"))
-        for it in per_node
-    ) else "NO_EVIDENCE"
-    gate = {"status": gate_status}
+        merged, seen = [], set()
+        for c in anchored + (retr.get("citations") or []):
+            key = (c.get("meta", {}) or {}).get("doc_id") or c.get("text", "")[:80]
+            if key not in seen:
+                seen.add(key)
+                merged.append(c)
+        merged = merged[:6]
+        retr = {"status": "OK" if merged else "NO_EVIDENCE", "citations": merged}
+        per_node.append({"node": node, "retrieval": retr, "used_query": used_q,
+                         "anchored": len(anchored)})
 
     # --- Opinión LLM / MOCK ---
     opinion = draft_opinion_llm(clause, jurisdiction, per_node, flags) or {}
@@ -271,23 +252,69 @@ def analyze_clause(clause: str, jurisdiction: str):
     # --- Cláusula alternativa ---
     alternative = _alt_dispatch(_pa_real, clause, jurisdiction, flags) or ""
 
-    # --- EEE (dispatcher robusto) ---
-    score = _eee_dispatch(_eee_real, per_node, flags, gate)
+    # --- EEE: se calcula sobre el resultado real; si falla, se dice ---
+    if _eee_real is None:
+        score = {"T": 0.0, "J": 0.0, "P": 0.0, "error": _eee_import_error or "scorer no disponible"}
+    else:
+        try:
+            score = _eee_real(per_node, flags, opinion, alternative, policy)
+        except Exception as e:
+            score = {"T": 0.0, "J": 0.0, "P": 0.0, "error": f"{type(e).__name__}: {e}"}
 
     result = {
         "engine": engine,
         "engine_reason": engine_reason,
         "per_node": per_node,
         "flags": flags,
-        "gate": gate,
+        "gate": {},
         "opinion": opinion,
         "alternative_clause": alternative,
         "EEE": score,
+        "policy_source": policy.get("_source", "policies/policy.yaml"),
+        "in_scope": in_scope(clause) if callable(in_scope) else None,
     }
 
-    try:
-        append_log(clause=clause, jurisdiction=jurisdiction, result=result)
-    except Exception:
-        pass
+    # --- Puerta: OK solo si EEE supera los umbrales de policy.yaml y hay citas ---
+    apply_gate(result, policy)
+    enforce = ((policy or {}).get("eee_gate", {}) or {}).get("enforce_no_conclusion_if_insufficient", True)
+    if enforce and result["gate"]["status"] != "OK":
+        opinion["analysis_md"] = (
+            f"**No concluyente.** {result['gate']['reason']}.\n\n"
+            "Lo que sigue es material de trabajo para revisar, no un dictamen.\n\n"
+            + (opinion.get("analysis_md") or "")
+        )
+
+    # --- Ledger encadenado (sha256). Si no se puede escribir, el resultado lo dice ---
+    result["log"] = _write_log(append_log, clause, jurisdiction, result)
 
     return result
+
+
+LEDGER_PATH = Path(os.getenv("LEXDOMUS_LEDGER", str(ROOT / "data" / "logs" / "ledger.jsonl")))
+
+
+def _write_log(append_log, clause, jurisdiction, result):
+    if os.getenv("LEXDOMUS_LOG", "1") == "0":
+        return {"status": "disabled"}
+    if append_log is None:
+        return {"status": "error", "reason": "metrics_eee.logger no disponible"}
+    record = {
+        "input": {"clause": clause, "jurisdiction": jurisdiction},
+        "output": {
+            "EEE": {k: result["EEE"].get(k) for k in ("T", "J", "P")},
+            "flags": result["flags"],
+            "gate": result["gate"],
+            "engine": result["engine"],
+            "citations": [
+                {"doc_id": (c.get("meta", {}) or {}).get("doc_id"),
+                 "ref": (c.get("meta", {}) or {}).get("anchor") or (c.get("meta", {}) or {}).get("ref_label")}
+                for it in result["per_node"] for c in it["retrieval"].get("citations", [])
+            ],
+        },
+        "nodes": [it["node"] for it in result["per_node"]],
+    }
+    try:
+        h = append_log(str(LEDGER_PATH), record)
+        return {"status": "ok", "hash": h}
+    except Exception as e:
+        return {"status": "error", "reason": f"{type(e).__name__}: {e}"}

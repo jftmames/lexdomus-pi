@@ -3,7 +3,7 @@ import React from "react";
 
 type Citation = {
   text: string;
-  meta: { title?: string; source?: string; jurisdiction?: string; ref_label?: string; ref_url?: string; pinpoint?: boolean; line_start?: number; line_end?: number; };
+  meta: { title?: string; source?: string; jurisdiction?: string; ref_label?: string; anchor?: string; ref_url?: string; pinpoint?: boolean; line_start?: number; line_end?: number; };
 };
 
 type NodeItem = {
@@ -14,7 +14,7 @@ type NodeItem = {
 
 type Result = {
   engine: string;
-  gate: { status: string };
+  gate: { status: string; reason?: string | null };
   per_node: NodeItem[];
   opinion?: { analysis_md?: string; pros?: string[]; cons?: string[]; devils_advocate?: any };
   alternative_clause?: string;
@@ -44,6 +44,7 @@ export default function ResultView({ data }: { data: Result | null }) {
         <div className="card p-4 rounded-2xl">
           <div className="text-sm text-muted">Gate</div>
           <div className="text-xl">{chip(data.gate?.status || "NO_EVIDENCE")}</div>
+          {data.gate?.reason && <div className="text-xs text-amber-300 mt-2">{data.gate.reason}</div>}
         </div>
         <div className="card p-4 rounded-2xl">
           <div className="text-sm text-muted">Latencia</div>
@@ -72,7 +73,7 @@ export default function ResultView({ data }: { data: Result | null }) {
                   {it.retrieval.citations.map((c, j) => (
                     <li key={j} className="border border-white/10 rounded p-2">
                       <div className="text-sm">{c.meta?.title} <span className="text-muted">· {c.meta?.source} · {c.meta?.jurisdiction}</span></div>
-                      {c.meta?.ref_label && <div className="text-xs text-muted">{c.meta.ref_label} ({c.meta.line_start}–{c.meta.line_end})</div>}
+                      {(c.meta?.anchor || c.meta?.ref_label) && <div className="text-xs text-muted">{c.meta?.ref_url ? <a href={c.meta.ref_url} target="_blank" rel="noreferrer" className="underline">{c.meta?.anchor || c.meta?.ref_label}</a> : (c.meta?.anchor || c.meta?.ref_label)} ({c.meta?.line_start}–{c.meta?.line_end})</div>}
                       <div className="text-xs mt-1">{(c.text || "").slice(0, 300)}{(c.text||"").length>300 ? "…" : ""}</div>
                     </li>
                   ))}
