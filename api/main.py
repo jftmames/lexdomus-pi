@@ -71,3 +71,22 @@ def analyze(body: AnalyzeIn):
         raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
     res["latency_ms"] = round((perf_counter() - t0) * 1000.0, 2)
     return res
+
+
+class ReviewIn(AnalyzeIn):
+    case_id: str
+    choice: str
+
+
+@app.post("/evaluate")
+def evaluate(body: ReviewIn):
+    """La persona elige. El servidor reconstruye las pruebas sin aceptar notas del cliente."""
+    from app.reasoning import evaluate_choice
+    from lex_domus.rag_pipeline import load_policy
+    result = analyze_clause(body.clause, body.jurisdiction, review_only=True)
+    if body.case_id != result["reasoning"]["case_id"]:
+        raise HTTPException(status_code=409, detail="El análisis ha cambiado. Vuelve a analizar la cláusula.")
+    try:
+        return evaluate_choice(result, body.choice, load_policy())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

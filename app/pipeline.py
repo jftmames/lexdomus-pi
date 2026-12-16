@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-def analyze_clause(clause: str, jurisdiction: str):
+def analyze_clause(clause: str, jurisdiction: str, *, review_only=False):
     """
     Orquesta el análisis: Inquiry -> RAG -> Flags -> Gate -> Opinión -> Alternativa -> EEE.
     Imports perezosos y dispatchers para soportar firmas distintas.
@@ -241,7 +241,12 @@ def analyze_clause(clause: str, jurisdiction: str):
                          "anchored": len(anchored)})
 
     # --- Opinión LLM / MOCK ---
-    opinion = draft_opinion_llm(clause, jurisdiction, per_node, flags) or {}
+    if review_only:
+        # Revisar la línea no genera otra consulta al proveedor ni duplica el registro.
+        from app.writer_llm import _heuristic_analysis
+        opinion = _heuristic_analysis(clause, jurisdiction, per_node, flags)
+    else:
+        opinion = draft_opinion_llm(clause, jurisdiction, per_node, flags) or {}
     engine = opinion.pop("_engine", "MOCK")
     engine_reason = opinion.pop("_engine_reason", "unknown")
     if "analysis_md" not in opinion and "analysis" in opinion:
@@ -282,13 +287,22 @@ def analyze_clause(clause: str, jurisdiction: str):
             + (opinion.get("analysis_md") or "")
         )
 
+    from app.reasoning import build_reasoning
+    result["reasoning"] = build_reasoning(result, clause, jurisdiction)
+    if review_only:
+        return result
+
     # --- Ledger encadenado (sha256). Si no se puede escribir, el resultado lo dice ---
     result["log"] = _write_log(append_log, clause, jurisdiction, result)
 
     return result
 
 
-LEDGER_PATH = Path(os.getenv("LEXDOMUS_LEDGER", str(ROOT / "data" / "logs" / "ledger.jsonl")))
+# Las funciones de Vercel solo admiten escritura local en /tmp. Su alcance
+# es la instancia, nunca un registro persistente y compartido entre réplicas.
+_DEFAULT_LEDGER = (Path("/tmp/lexdomus/ledger.jsonl") if os.getenv("VERCEL") == "1"
+                   else ROOT / "data" / "logs" / "ledger.jsonl")
+LEDGER_PATH = Path(os.getenv("LEXDOMUS_LEDGER", str(_DEFAULT_LEDGER)))
 
 
 def _write_log(append_log, clause, jurisdiction, result):
@@ -302,6 +316,7 @@ def _write_log(append_log, clause, jurisdiction, result):
             "EEE": {k: result["EEE"].get(k) for k in ("T", "J", "P")},
             "flags": result["flags"],
             "gate": result["gate"],
+            "case_id": result["reasoning"]["case_id"],
             "engine": result["engine"],
             "citations": [
                 {"doc_id": (c.get("meta", {}) or {}).get("doc_id"),
@@ -313,6 +328,6 @@ def _write_log(append_log, clause, jurisdiction, result):
     }
     try:
         h = append_log(str(LEDGER_PATH), record)
-        return {"status": "ok", "hash": h}
+        return {"status": "ok", "hash": h, "storage": "instance" if (os.getenv("VERCEL") == "1" or os.getenv("RENDER")) else "file"}
     except Exception as e:
         return {"status": "error", "reason": f"{type(e).__name__}: {e}"}

@@ -17,6 +17,7 @@ class InquiryNode:
     evidencias_requeridas: List[str]
     alternativa: str
     motivo: str = ""  # por qué se formula esta pregunta para esta cláusula
+    issue: str = ""
 
 
 # Encaje por jurisdicción. "" = el corpus actual no tiene la norma aplicable,
@@ -136,6 +137,6 @@ def decompose_clause(clause: str, jurisdiction: str, flags: Optional[List[str]] 
     nodes = []
     for nodo in orden:
         if nodo in elegidos:
-            nodes.append(InquiryNode(encaje_ref=_ENCAJE[nodo][jur], motivo=elegidos[nodo],
+            nodes.append(InquiryNode(issue=nodo, encaje_ref=_ENCAJE[nodo][jur], motivo=elegidos[nodo],
                                      **_PLANTILLAS[nodo]))
     return [asdict(n) for n in nodes]
