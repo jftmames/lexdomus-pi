@@ -1,4 +1,5 @@
 "use client";
+import {useReady} from "./useReady";
 import React,{useState} from "react";
 
 type Check = {question:string; evidence:string; links?:{label:string;url:string}[]};
@@ -143,6 +144,7 @@ function isSafe(f:First){
   &&d.checks.every(c=>str(c.question)&&str(c.evidence)&&(!c.links||(Array.isArray(c.links)&&c.links.every(l=>str(l.label)&&str(l.url)))));
 }
 export function ImportReview(){
+ const ready=useReady();
  const [entry,set]=useState<Entry|null>(null),[error,warn]=useState("");
  async function read(file?:File){
   set(null);warn("");if(!file)return;
@@ -156,7 +158,7 @@ export function ImportReview(){
  return <main className="shell">
   <header className="mast"><a href="/">LexDomus–PI</a><a href="/taller">Taller matemático</a></header>
   <div className="intro"><h2>Segunda lectura</h2><p>Abre el expediente recibido de la primera persona revisora. Se procesa localmente. Repite el contraste antes de comparar las explicaciones.</p></div>
-  <div className="panel review"><label>Expediente de revisión (.json)<input type="file" accept=".json,application/json" onChange={e=>read(e.target.files?.[0])}/></label>
+  <div className="panel review"><label>Expediente de revisión (.json)<input type="file" disabled={!ready} accept=".json,application/json" onChange={e=>read(e.target.files?.[0])}/></label>
    {error&&<p role="alert" className="warning">{error}</p>}
    {entry&&<SecondReading key={entry.digest} entry={entry}/>}</div>
  </main>

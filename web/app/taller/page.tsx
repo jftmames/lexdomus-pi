@@ -1,5 +1,6 @@
 "use client";
 import React,{useState} from "react";
+import {useReady} from "../../components/useReady";
 import HumanReview from "../../components/Review";
 
 const problem="¿Es primo n² + n + 41 para todo entero n ≥ 0?";
@@ -22,6 +23,7 @@ const poly=(n:number)=>n*n+n+41;
 const sample=Array.from({length:40},(_,i)=>poly(i));
 const format=(v:number)=>v.toLocaleString("es-ES");
 function Capacity(){
+ const ready=useReady();
  const [arrivals,setArrivals]=useState(120),[people,setPeople]=useState(12),[hours,setHours]=useState(3),[machines,setMachines]=useState(50);
  const [filtered,filter]=useState(0),[dedication,setDedication]=useState(12);
  const units=hours*(100-machines)+5*(100-filtered);
@@ -40,7 +42,7 @@ function Capacity(){
    <p>Ensayo con cifras hipotéticas. Cada propuesta se comprueba. Las que pasan el filtro requieren además 2 horas de exposición, 2 de segunda lectura y 1 de integración. Prueba a descartar duplicados o errores antes de remitirlos a otros lectores.</p>
    <div className="sliders">{controls.map(([label,v,set,min,max,suffix])=><label key={label}>
     <span className="row">{label}<b>{v}{suffix}</b></span>
-    <input type="range" min={min} max={max} value={v} onChange={e=>set(Number(e.target.value))}/></label>)}</div>
+    <input type="range" disabled={!ready} min={min} max={max} value={v} onChange={e=>set(Number(e.target.value))}/></label>)}</div>
    <div aria-live="polite" className="grid3 metrics">
     <article className="metric panel"><div className="kicker">Capacidad semanal</div><div className="number">{format(capacity)}</div><p>Propuestas que caben en el tiempo disponible.</p></article>
     <article className="metric panel"><div className="kicker">Cola adicional</div><div className="number">{format(pending)}</div><p>Propuestas nuevas sin atender por semana.</p></article>
@@ -54,6 +56,7 @@ function Capacity(){
 }
 
 export default function Workshop(){
+ const ready=useReady();
  const [choice,choose]=useState(-1),[input,edit]=useState(""),[n,run]=useState<number|null>(null);
  const c=candidates[choice], value=n===null?0:poly(n),divisor=n===null?null:factor(value);
  const testOK=Number.isInteger(Number(input))&&Number(input)>=0&&Number(input)<=10000&&/^\d+$/.test(input);
@@ -72,7 +75,7 @@ export default function Workshop(){
   <div className="grid3 choices">{candidates.map((x,i)=><article key={x.title} className={"panel option"+(choice===i?" selected":"")}>
     <div className="letter">{"ABC"[i]}</div><h3>{x.title}</h3><p>{x.claim}</p>
     <div className="counter"><strong>Qué conviene comprobar</strong><p>{x.objection}</p></div>
-    <button className="secondary" aria-pressed={choice===i} onClick={()=>{if(choice!==i){choose(i);edit("");run(null)}requestAnimationFrame(()=>document.querySelector(".bench")?.scrollIntoView({block:"start"}))}}>Examinar línea {"ABC"[i]}</button>
+    <button className="secondary" disabled={!ready} aria-pressed={choice===i} onClick={()=>{if(choice!==i){choose(i);edit("");run(null)}requestAnimationFrame(()=>document.querySelector(".bench")?.scrollIntoView({block:"start"}))}}>Examinar línea {"ABC"[i]}</button>
   </article>)}</div>
   {c&&<section className="bench panel">
    <div className="kicker">Comprobación independiente</div><h2>{c.title}</h2>

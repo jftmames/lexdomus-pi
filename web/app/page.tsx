@@ -1,11 +1,13 @@
 "use client";
 import React, { useState } from "react";
+import { useReady } from "../components/useReady";
 import ResultView, { Analysis, requestJSON } from "../components/ResultView";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://lexdomus-pi.onrender.com" : "http://localhost:8000")).replace(/\/$/,"");
 const sample = "El Autor renuncia a todos sus derechos morales sobre la Obra y cede en exclusiva, worldwide, todos los derechos en cualquier soporte conocido o por conocerse.";
 
 export default function Page() {
+  const ready = useReady();
   const [clause, setClause] = useState("");
   const [juris, setJuris] = useState("ES");
   const [loading, setLoading] = useState(false);
@@ -29,17 +31,18 @@ export default function Page() {
       <p>Elige una línea de razonamiento, examina sus fuentes y decide si resiste una segunda lectura.</p></div>
     <section className="entry panel">
       <div className="row"><label htmlFor="clause">Cláusula de cesión o licencia</label>
-        {!clause && <button className="link" disabled={loading} onClick={()=>{clear();setClause(sample);setJuris("ES")}}>Probar un ejemplo</button>}
-        {clause && <button className="link" disabled={loading} onClick={()=>{clear();setClause("")}}>Limpiar</button>}
+        {!clause && <button className="link" disabled={!ready || loading} onClick={()=>{clear();setClause(sample);setJuris("ES")}}>Probar un ejemplo</button>}
+        {clause && <button className="link" disabled={!ready || loading} onClick={()=>{clear();setClause("")}}>Limpiar</button>}
       </div>
-      <textarea id="clause" disabled={loading} value={clause} onChange={e=>{clear(); setClause(e.target.value)}}
+      {!ready&&<p role="status">Preparando el formulario…</p>}
+      <textarea id="clause" disabled={!ready || loading} value={clause} onChange={e=>{clear(); setClause(e.target.value)}}
         placeholder="Pega aquí la cláusula o prueba el ejemplo de derechos morales." />
       <div className="row actions"><div className="control"><label htmlFor="country">Jurisdicción</label>
-        <select id="country" disabled={loading} value={juris} onChange={e=>{clear(); setJuris(e.target.value)}}>
+        <select id="country" disabled={!ready || loading} value={juris} onChange={e=>{clear(); setJuris(e.target.value)}}>
           <option value="ES">España · ES</option><option value="EU">Unión Europea · EU</option>
           <option value="US">Estados Unidos · US</option><option value="INT">Internacional · INT</option>
         </select></div>
-        <button className="primary" onClick={analyze} disabled={loading || !clause.trim()}>{loading ? "Analizando…" : "Analizar"}</button></div>
+        <button className="primary" onClick={analyze} disabled={!ready || loading || !clause.trim()}>{loading ? "Analizando…" : "Analizar"}</button></div>
       <p className="small">Demostración con textos ficticios. El servicio puede registrar la cláusula. Evita datos personales o confidenciales.</p>
       {error && <p className="warning" role="alert">{error}</p>}
       {loading && <p role="status" className="small">Consultando el corpus y contrastando las referencias…</p>}
