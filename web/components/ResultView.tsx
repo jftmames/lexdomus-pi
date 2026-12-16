@@ -1,5 +1,6 @@
 "use client";
 import React, {useRef, useState} from "react";
+import HumanReview from "./Review";
 
 type Ref = {doc_id:string; ref_label:string; ref_url:string; line_start:number; line_end:number; anchor?:string; title?:string; source?:string; jurisdiction?:string};
 type Step = {index:number; question:string; reason:string; action:string; documents:string[]};
@@ -112,7 +113,7 @@ export default function ResultView({data,clause,jurisdiction,api}:{data:Analysis
     finally{setBusy(false)}
   }
   function save(){
-    const report={fecha:new Date().toISOString(),jurisdiction,clause,case_id:data.reasoning?.case_id,huella_analisis:data.log?.hash,
+    const report={estado:deferred?"aplazada":"selección provisional sin validar",fecha:new Date().toISOString(),jurisdiction,clause,case_id:data.reasoning?.case_id,huella_analisis:data.log?.hash,
       motor:data.engine,fuente_lineas:data.reasoning?.source,alternativas:lines,eleccion:deferred?"aplazada":choice,motivo_personal:note,
       suficiencia_inicial:data.gate,evaluacion_de_la_linea:review};
     const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
@@ -142,25 +143,25 @@ export default function ResultView({data,clause,jurisdiction,api}:{data:Analysis
         <button disabled={busy} className="secondary" aria-pressed={choice===l.id} onClick={()=>select(l.id)}>{choice===l.id?"Línea elegida":"Elegir línea "+String.fromCharCode(65+i)}</button>
       </article>)}</div>
     <div className="decision panel">
-      <div className="kicker">02 · Decisión humana</div>
+      <div className="kicker">02 · Selección humana</div>
       <h3>{line?.title || (deferred?"Decisión aplazada":"Aún no has elegido una línea")}</h3>
-      {(line||deferred) && <><label htmlFor="why">Motivo de tu decisión (opcional)</label>
+      {(line||deferred) && <><label htmlFor="why">Motivo de tu elección provisional (opcional)</label>
         <textarea id="why" disabled={busy} value={note} onChange={e=>setNote(e.target.value)} placeholder="Qué argumento te convence y qué objeción mantienes…" />
         <p className="small">La nota se conserva en esta pantalla y en la descarga. No se envía al servidor ni se puntúa.</p></>}
       {line&&!review && <p>La evaluación se aplica a los argumentos y las pruebas de esta línea.</p>}
       <div className="row actions">
         <button className="link" disabled={busy} onClick={()=>{select("");defer(!deferred)}}>{deferred?"Volver a elegir":"Ninguna · aplazar decisión"}</button>
         {!deferred&&!review && <button className="primary" disabled={!line||busy} onClick={evaluate}>{busy?"Evaluando…":"Evaluar razonamiento"}</button>}
-        {(deferred||review) && <button className="secondary" onClick={save}>Descargar decisión</button>}
+        {(deferred||review) && <button className="secondary" onClick={save}>Descargar selección</button>}
       </div>
       {problem && <p role="alert" className="warning">{problem}</p>}
     </div>
     {review&&line && <div ref={panel} tabIndex={-1} className="evaluation">
       <div className="kicker">03 · Calidad del razonamiento</div><h2>{line.title}</h2>
-      <p>Se mide el respaldo de la línea elegida dentro del expediente. Las cifras no certifican la validez jurídica ni califican a la persona.</p>
+      <p><a href="#human">Pasar al contraste humano</a></p><p>Se mide el respaldo de la línea elegida dentro del expediente. Las cifras no certifican la validez jurídica ni califican a la persona.</p>
       <Score grade={review.EEE} flags={data.flags}/>
       <div className={"finding "+(!allowed||review.gate.status!=="OK"?"warning":"positive")}>
-        <strong>{allowed&&review.gate.status==="OK"?"Supera los umbrales de evidencia":"NO_CONCLUYENTE"}</strong>
+        <strong>{allowed&&review.gate.status==="OK"?"Supera el control automático. Pendiente de validación humana":"NO_CONCLUYENTE"}</strong>
         <p>{review.gate.reason?.split("; sin norma aplicable")[0]||(!allowed?data.gate.reason:"Comprueba que cada artículo respalda la aplicación al caso antes de decidir.")}</p>
         {!!review.EEE.detail.sin_articulo.length && <><h4>Preguntas sin respaldo en esta línea</h4>
           <ul>{review.EEE.detail.sin_articulo.map(q=><li key={q}>{q}</li>)}</ul></>}
@@ -172,7 +173,16 @@ export default function ResultView({data,clause,jurisdiction,api}:{data:Analysis
         <p>El contraste se hace con «{review.EEE.detail.contraste}». Cada proporción se multiplica por cinco.</p>
       </details>
       <h3>Propuesta que has valorado</h3><p className="proposal">{line.proposal}</p>
-      <div className="row"><button className="link" onClick={()=>{document.querySelector(".choices")?.scrollIntoView()}}>Comparar otra línea</button><button className="secondary" onClick={save}>Descargar decisión</button></div>
+      <div className="row"><button className="link" onClick={()=>{document.querySelector(".choices")?.scrollIntoView()}}>Comparar otra línea</button><button className="secondary" onClick={save}>Descargar selección</button></div>
+      <div id="human"><HumanReview key={review.case_id+choice} dossier={{
+        id:review.case_id+"-"+choice,field:"Propiedad intelectual · "+jurisdiction, problem:clause, title:line.title,
+        claim:line.thesis+(line.argument?" "+line.argument:""), context:line.proposal, objection:line.objection,
+        checks:line.steps.map(s=>({question:s.question,evidence:s.action,
+          links:line.references.filter(r=>s.documents.includes(r.doc_id)).map(r=>({label:r.ref_label,url:r.ref_url}))})),
+        control:"EEE · T "+review.EEE.T+" · J "+review.EEE.J+" · P "+review.EEE.P+" · "+review.gate.status,
+        supported:allowed&&review.gate.status==="OK"&&line.steps.every(s=>s.documents.length>0)&&review.EEE.detail.sin_articulo.length===0,
+        provenance:(data.reasoning?.source==="llm"?"Argumento asistido por modelo":"Líneas elaboradas con reglas")+" · "+jurisdiction+" · "+(data.log?.hash||"sin huella de servidor")
+      }}/></div>
     </div>}
     <Evidence data={data}/></>}
   </div>

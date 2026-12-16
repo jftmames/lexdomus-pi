@@ -24,9 +24,9 @@ export default function Page() {
   }
   return <main className="shell">
     <header className="mast"><div className="identity"><span className="seal" aria-hidden="true">L</span>
-      <h1>LexDomus<span>–PI</span></h1></div><span className="kicker">Propiedad intelectual</span></header>
+      <h1>LexDomus<span>–PI</span></h1></div><nav className="refs"><a href="/taller">Taller matemático</a><a href="/revision">Segunda lectura</a></nav></header>
     <div className="intro"><h2>Delibera sobre una cláusula</h2>
-      <p>Compara las líneas de razonamiento, elige una y revisa cómo se sostiene en las fuentes.</p></div>
+      <p>Elige una línea de razonamiento, examina sus fuentes y decide si resiste una segunda lectura.</p></div>
     <section className="entry panel">
       <div className="row"><label htmlFor="clause">Cláusula de cesión o licencia</label>
         {!clause && <button className="link" disabled={loading} onClick={()=>{clear();setClause(sample);setJuris("ES")}}>Probar un ejemplo</button>}
@@ -45,6 +45,10 @@ export default function Page() {
       {loading && <p role="status" className="small">Consultando el corpus y contrastando las referencias…</p>}
     </section>
     {res && <ResultView data={res} api={API} clause={clause} jurisdiction={juris} />}
+    <section className="panel origin"><div className="kicker">Seminario de validación</div>
+      <h3>¿Bastan cuarenta aciertos para aceptar una conjetura?</h3>
+      <p>Busca un contraejemplo, entrega tu explicación a otra persona y calcula cuántas propuestas puede revisar un equipo.</p>
+      <a href="/taller">Abrir el taller matemático</a></section>
     <footer>LexDomus–PI · Herramienta de apoyo a la deliberación. La decisión corresponde a quien revisa el caso.</footer>
   </main>;
 }

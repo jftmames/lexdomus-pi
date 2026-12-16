@@ -80,3 +80,28 @@ aside{margin-top:26px}
 footer{color:var(--dim);font-size:13px;margin-top:38px;padding-top:20px;border-top:1px solid var(--rule)}
 @media(max-width:900px){.choices{grid-template-columns:1fr}.option .secondary{align-self:flex-start}.metric{padding:16px}.metric h4{font-size:17px}}
 @media(max-width:640px){.shell{width:100%;padding:0 16px 32px}.mast{padding:17px 0}.mast .kicker{display:none}.intro{margin:24px 0 17px}.panel{padding:16px}.grid3{grid-template-columns:1fr;gap:12px}.actions{align-items:stretch;flex-direction:column}.control{justify-content:space-between;gap:6px}.control select{font-size:14px;padding:8px 10px}.option .secondary{align-self:stretch}.metric{display:grid;grid-template-columns:1fr auto;align-items:center}.metric h4{grid-row:2;margin:0}.metric .number{grid-column:2;grid-row:1/3;font-size:34px;margin:0}.metric p,meter{grid-column:1/-1}meter{margin:10px 0 6px}.entry .row{gap:9px}.entry .row label{font-size:14px}.letter{font-size:19px}.link{min-height:38px}.decision label{font-size:14px}textarea{min-height:140px}}
+
+.review,.bench,.theorem,.capacity,.origin{margin:28px 0;scroll-margin:20px}
+.review h2,.bench h2,.capacity h2,.theorem h2{font-size:clamp(25px,3vw,34px)}
+.large{font:clamp(31px,4.2vw,48px)/1.14 Georgia,serif;margin:12px 0}
+.review h3,.second h3{margin:26px 0 12px}
+.review p,.bench p,.origin p,.capacity p,.theorem p{margin:10px 0}
+.review label,.bench label,.capacity label{display:block;font-size:15px;margin-top:16px}
+.review input,.review select,.bench input{display:block;width:100%;margin:7px 0 14px;padding:12px 14px;font-weight:400;background:#0e1317;border:1px solid #425258;border-radius:10px;color:var(--ink);font-size:16px;min-width:0}
+.review textarea{margin:7px 0 14px;min-height:84px;font-size:16px;font-weight:400}
+.review .count{color:var(--accent);font-size:14px}
+.review .audit-step{border-left:2px solid #477868;background:#0e141880;padding:16px 19px;margin:12px 0;border-radius:0 12px 12px 0}
+.review .objection{color:var(--amber)}
+.review .verdict{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+.stop{color:#ffcb98;border:1px solid #785338;border-radius:10px;padding:10px 14px;background:#30251e}
+.stop:hover{border-color:var(--amber)}
+.review .second{margin:30px 0 16px;padding-top:24px;border-top:1px solid var(--rule)}
+.second .closure button{margin:14px 0}
+.review .small{margin:14px 0}
+.bench form{align-items:center;justify-content:flex-start}
+.origin .refs{margin:15px 0}
+.theorem summary,.bench summary,.capacity summary{color:var(--accent);margin-top:16px}
+.sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 26px}
+.sliders b{color:var(--accent)}
+input[type=range]{accent-color:var(--accent);width:100%;cursor:pointer;margin:8px 0}
+@media(max-width:640px){.sliders{grid-template-columns:1fr}.review .verdict button,.bench form label{width:100%}.review .audit-step{padding:12px}.bench form{gap:4px}.review input,.review select,.review textarea{font-size:16px}.mast .refs{gap:10px 14px;font-size:14px}}
