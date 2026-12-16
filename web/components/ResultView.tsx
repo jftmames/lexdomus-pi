@@ -1,113 +1,179 @@
 "use client";
-import React from "react";
+import React, {useRef, useState} from "react";
 
-type Citation = {
-  text: string;
-  meta: { title?: string; source?: string; jurisdiction?: string; ref_label?: string; anchor?: string; ref_url?: string; pinpoint?: boolean; line_start?: number; line_end?: number; };
+type Ref = {doc_id:string; ref_label:string; ref_url:string; line_start:number; line_end:number; anchor?:string; title?:string; source?:string; jurisdiction?:string};
+type Step = {index:number; question:string; reason:string; action:string; documents:string[]};
+type Line = {id:string; argument?:string; title:string; thesis:string; action:string; objection:string; proposal:string; steps:Step[]; references:Ref[]};
+type Gate = {status:string; reason?:string};
+type Grade = {T:number;J:number;P:number;detail:{
+  citas_verificables:number; citas_usadas:number; preguntas_con_su_articulo:number; preguntas:number;
+  sin_articulo:string[]; flags_sin_remedio:string[]; riesgos_abordados:string[]; contraste:string}};
+type Review = {case_id:string;choice:string;EEE:Grade;gate:Gate;version:string};
+export type Analysis = {
+  gate:Gate; engine:string; engine_reason?:string; flags:string[]; latency_ms:number; in_scope:boolean;
+  per_node:{node:{pregunta:string;motivo:string;encaje_ref:string};used_query?:string;
+    retrieval:{citations:{text:string;meta:Ref}[]}}[];
+  opinion?:{analysis_md?:string;pros?:string[];cons?:string[]};alternative_clause?:string;
+  reasoning?:{case_id:string;lines:Line[];source:string};log?:{status:string;hash?:string;storage?:string};
 };
 
-type NodeItem = {
-  node: any;
-  retrieval: { status: "OK" | "NO_EVIDENCE"; citations: Citation[] };
-  used_query?: string;
-};
+export async function requestJSON<T>(url:string, body:object): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),90000);
+  try{
+    const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:controller.signal});
+    if(r.status===409) throw new Error("El caso o las fuentes han cambiado. Analiza de nuevo el texto.");
+    if(!r.ok) throw new Error("El servicio no completó la petición (HTTP "+r.status+"). Vuelve a intentarlo.");
+    return await r.json();
+  } catch(e) {
+    if(controller.signal.aborted) throw new Error("El servicio ha tardado demasiado. Vuelve a intentarlo.");
+    if(e instanceof TypeError) throw new Error("No se pudo contactar con el servicio. Revisa la conexión y vuelve a intentarlo.");
+    throw e;
+  } finally {clearTimeout(timer)}
+}
+function Source({item}:{item:Ref}){
+  const label=item.anchor || item.ref_label;
+  return /^https:\/\//.test(item.ref_url) ? <a href={item.ref_url} target="_blank" rel="noreferrer" title={"Líneas "+item.line_start+"–"+item.line_end}>{label}</a>:<span>{label}</span>;
+}
+function Proof({line}:{line:Line}){
+  return <details><summary>Ver fundamento y propuesta</summary>
+    {line.steps.map(s=><div key={s.index} className="step">
+      <strong>{s.question}</strong><p>{s.reason}</p><p>{s.action}</p>
+      <div className="refs">{s.documents.length?s.documents.map(id=>{
+        const item=line.references.find(r=>r.doc_id===id);
+        return item?<Source key={id} item={item}/>:null;
+      }):<span className="amber">Falta una norma aplicable en el corpus.</span>}</div>
+    </div>)}
+    <p className="proposal">{line.proposal}</p></details>;
+}
+function Score({grade,flags}:{grade:Grade;flags:string[]}){
+  const d=grade.detail;
+  const rows=[
+    ["T","Trazabilidad",grade.T,d.citas_verificables+" de "+d.citas_usadas+" citas verificables."],
+    ["J","Justificación",grade.J,d.preguntas_con_su_articulo+" de "+d.preguntas+" preguntas con artículo aplicable."],
+    ["P","Ponderación",grade.P,flags.length?d.riesgos_abordados.length+" de "+flags.length+" alertas atendidas. Se contrasta otra línea y se propone una respuesta.":"Se contrasta otra línea y se propone una respuesta. Sin alertas detectadas."],
+  ] as const;
+  return <div className="grid3 metrics">{rows.map(([code,label,value,explanation])=>
+    <article key={code} className="panel metric">
+      <div className="kicker">EEE.{code}</div><h4>{label}</h4>
+      <div className="number">{value.toLocaleString("es-ES",{maximumFractionDigits:2})}<small> / 5</small></div>
+      <meter min="0" max="5" value={value} aria-label={label}/><p>{explanation}</p>
+    </article>)}</div>;
+}
 
-type Result = {
-  engine: string;
-  gate: { status: string; reason?: string | null };
-  per_node: NodeItem[];
-  opinion?: { analysis_md?: string; pros?: string[]; cons?: string[]; devils_advocate?: any };
-  alternative_clause?: string;
-  EEE?: { T?: number; J?: number; P?: number };
-  latency_ms?: number;
-  reasoning?: any;
-};
+function Evidence({data}:{data:Analysis}){
+  return <aside>
+    <details className="panel fold"><summary>Preguntas y fuentes del expediente · {data.per_node.length}</summary>
+      {data.per_node.map((n,i)=><details className="question" key={i}>
+        <summary>{n.node.pregunta}</summary><p>{n.node.motivo}</p>
+        {n.used_query && <details><summary>Consulta utilizada</summary><p>{n.used_query}</p></details>}
+        {n.retrieval.citations.map((c,j)=><div className="step" key={j}>
+          <div className="refs"><Source item={c.meta}/><span>{c.meta.source} · {c.meta.jurisdiction} · líneas {c.meta.line_start}–{c.meta.line_end}</span></div>
+          <p>{c.text.slice(0,480)}{c.text.length>480?"…":""}</p></div>)}
+        {!n.retrieval.citations.length && <p>Sin evidencia.</p>}
+      </details>)}
+    </details>
+    <details className="panel fold"><summary>Lectura inicial y redacción alternativa</summary>
+      <div className="prose">{data.opinion?.analysis_md}</div>
+      {data.opinion?.pros?.map((t,i)=><p key={i}><strong>A favor. </strong>{t}</p>)}
+      {data.opinion?.cons?.map((t,i)=><p key={i}><strong>Objeción. </strong>{t}</p>)}
+      {data.alternative_clause && <p className="proposal">{data.alternative_clause}</p>}
+    </details>
+    <div className="small audit">{data.engine==="LLM"?"Borrador por modelo de lenguaje":"Borrador por reglas"} · {Math.round(data.latency_ms)} ms ·
+      {data.log?.status==="ok"?<span> Huella del análisis {data.log.storage==="instance"?"(registro temporal)":""} <code>{data.log.hash}</code></span>:" Registro del análisis no disponible"}</div>
+  </aside>
+}
 
-export default function ResultView({ data }: { data: Result | null }) {
-  if (!data) return null;
-  const chip = (s: string) => (
-    <span className={`px-2 py-0.5 rounded text-xs ${s==="OK" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}`}>{s}</span>
-  );
-
-  return (
-    <div className="space-y-6">
-      {data.engine === "MOCK" && (
-        <div role="status" className="card p-4 rounded-xl border border-amber-400/30 text-amber-300">
-          Modo de demostración: el texto se ha generado mediante reglas heurísticas, no mediante un modelo de lenguaje. Revisa las fuentes y el resultado antes de utilizarlos.
-        </div>
-      )}
-      <div className="grid md:grid-cols-3 gap-4">
-        <div className="card p-4 rounded-2xl">
-          <div className="text-sm text-muted">Engine</div>
-          <div className="text-xl">{data.engine}</div>
-        </div>
-        <div className="card p-4 rounded-2xl">
-          <div className="text-sm text-muted">Gate</div>
-          <div className="text-xl">{chip(data.gate?.status || "NO_EVIDENCE")}</div>
-          {data.gate?.reason && <div className="text-xs text-amber-300 mt-2">{data.gate.reason}</div>}
-        </div>
-        <div className="card p-4 rounded-2xl">
-          <div className="text-sm text-muted">Latencia</div>
-          <div className="text-xl">{(data.latency_ms ?? 0).toFixed(0)} ms</div>
-        </div>
-      </div>
-
-      <div className="card p-6 rounded-2xl">
-        <h3 className="text-lg mb-3">Evidencia</h3>
-        <div className="space-y-4">
-          {data.per_node?.map((it, i) => (
-            <div key={i} className="bg-black/20 p-4 rounded-xl">
-              <div className="flex items-center justify-between mb-2">
-                <div className="font-semibold">Nodo {i+1}</div>
-                {chip(it.retrieval?.status)}
-              </div>
-              <pre className="text-xs text-muted overflow-x-auto">{JSON.stringify(it.node, null, 2)}</pre>
-              {it.used_query && (
-                <details className="mt-2">
-                  <summary className="text-sm text-muted cursor-pointer">Consulta usada</summary>
-                  <pre className="text-xs">{it.used_query}</pre>
-                </details>
-              )}
-              {it.retrieval?.citations?.length ? (
-                <ul className="mt-2 space-y-2">
-                  {it.retrieval.citations.map((c, j) => (
-                    <li key={j} className="border border-white/10 rounded p-2">
-                      <div className="text-sm">{c.meta?.title} <span className="text-muted">· {c.meta?.source} · {c.meta?.jurisdiction}</span></div>
-                      {(c.meta?.anchor || c.meta?.ref_label) && <div className="text-xs text-muted">{c.meta?.ref_url ? <a href={c.meta.ref_url} target="_blank" rel="noreferrer" className="underline">{c.meta?.anchor || c.meta?.ref_label}</a> : (c.meta?.anchor || c.meta?.ref_label)} ({c.meta?.line_start}–{c.meta?.line_end})</div>}
-                      <div className="text-xs mt-1">{(c.text || "").slice(0, 300)}{(c.text||"").length>300 ? "…" : ""}</div>
-                    </li>
-                  ))}
-                </ul>
-              ) : <div className="text-sm text-muted">Sin citas</div>}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-4">
-        <div className="card p-6 rounded-2xl">
-          <h3 className="text-lg mb-3">Dictamen</h3>
-          <div className="prose prose-invert max-w-none text-sm whitespace-pre-wrap">{data.opinion?.analysis_md || "—"}</div>
-        </div>
-        <div className="card p-6 rounded-2xl">
-          <h3 className="text-lg mb-3">Pros / Contras</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <ul className="space-y-1 list-disc list-inside text-emerald-300">{(data.opinion?.pros || []).map((p,i)=><li key={i}>{p}</li>)}</ul>
-            <ul className="space-y-1 list-disc list-inside text-rose-300">{(data.opinion?.cons || []).map((p,i)=><li key={i}>{p}</li>)}</ul>
-          </div>
-        </div>
-      </div>
-
-      <div className="card p-6 rounded-2xl">
-        <h3 className="text-lg mb-3">Modelo doctrinal (1–5)</h3>
-        <pre className="text-xs overflow-x-auto">{JSON.stringify(data.reasoning || {}, null, 2)}</pre>
-      </div>
-
-      <div className="grid md:grid-cols-3 gap-4">
-        <div className="card p-4 rounded-2xl"><div className="text-sm text-muted">EEE.T</div><div className="text-2xl">{data.EEE?.T ?? 0}</div></div>
-        <div className="card p-4 rounded-2xl"><div className="text-sm text-muted">EEE.J</div><div className="text-2xl">{data.EEE?.J ?? 0}</div></div>
-        <div className="card p-4 rounded-2xl"><div className="text-sm text-muted">EEE.P</div><div className="text-2xl">{data.EEE?.P ?? 0}</div></div>
-      </div>
+export default function ResultView({data,clause,jurisdiction,api}:{data:Analysis;clause:string;jurisdiction:string;api:string}) {
+  const [choice,choose]=useState("");
+  const [note,setNote]=useState("");
+  const [review,setReview]=useState<Review|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [problem,setProblem]=useState("");
+  const [deferred,defer]=useState(false);
+  const panel=useRef<HTMLDivElement>(null);
+  const lines=data.reasoning?.lines||[];
+  const line=lines.find(l=>l.id===choice);
+  const allowed=data.gate.status==="OK";
+  function select(id:string){
+    if(id===choice && id) return;
+    choose(id);setReview(null);setNote("");defer(false);setProblem("");
+    if(id) requestAnimationFrame(()=>document.querySelector(".decision")?.scrollIntoView({block:"nearest"}));
+  }
+  async function evaluate(){
+    if(!line || busy || !data.reasoning) return;
+    setBusy(true);setProblem("");
+    try {
+      const r=await requestJSON<Review>(api+"/evaluate",{case_id:data.reasoning.case_id,choice,clause,jurisdiction});
+      if(r.choice!==choice||r.case_id!==data.reasoning.case_id||!r.EEE?.detail||![r.EEE.T,r.EEE.J,r.EEE.P].every(n=>Number.isFinite(n)&&n>=0&&n<=5)) throw new Error("La evaluación no corresponde a este análisis.");
+      setReview(r);
+      requestAnimationFrame(()=>{panel.current?.focus({preventScroll:true});panel.current?.scrollIntoView({block:"start"});});
+    } catch(e){setProblem(e instanceof Error?e.message:"No se pudo evaluar.")}
+    finally{setBusy(false)}
+  }
+  function save(){
+    const report={fecha:new Date().toISOString(),jurisdiction,clause,case_id:data.reasoning?.case_id,huella_analisis:data.log?.hash,
+      motor:data.engine,fuente_lineas:data.reasoning?.source,alternativas:lines,eleccion:deferred?"aplazada":choice,motivo_personal:note,
+      suficiencia_inicial:data.gate,evaluacion_de_la_linea:review};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download="LexDomus-"+data.reasoning?.case_id.slice(0,10)+".json";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+  return <div className="result">
+    <div className="engine" role="status">
+      {data.reasoning?.source==="llm"?"El modelo ha propuesto un argumento para cada línea. Comprueba su correspondencia con los artículos enlazados.":"Modo de demostración. Las líneas se construyen con reglas y fuentes del corpus. No interviene un modelo generativo en su redacción."}
     </div>
-  );
+    {!allowed && <div className="warning"><strong>NO_CONCLUYENTE</strong><p>{data.gate.reason}</p>
+      {lines.length>0 && <p>Puedes comparar las líneas como hipótesis. La elección no suprime esta reserva.</p>}</div>}
+    {!data.in_scope?<div className="panel fold"><h3>Fuera del ámbito de la herramienta</h3><p>Introduce una cesión o licencia de propiedad intelectual. No hay un razonamiento que puntuar.</p></div>:
+    !lines.length?<div className="warning">No hay líneas con soporte disponible. Revisa las fuentes y vuelve a analizar.</div>:<>
+    <div className="intro"><div className="kicker">01 · Deliberación</div><h2>¿Qué línea defenderías?</h2>
+      <p>Contrasta las objeciones y consulta las fuentes antes de elegir.</p>
+      {!!data.flags.length && <div className="flags">{data.flags.map(f=><span key={f}>{f}</span>)}</div>}
+    </div>
+    <div className="grid3 choices">{lines.map((l,i)=>
+      <article className={"panel option"+(choice===l.id?" selected":"")} key={l.id}>
+        <div className="row"><div className="letter">{String.fromCharCode(65+i)}</div><span className="small">{l.references.length} {l.references.length===1?"fuente":"referencias"}</span></div>
+        <h3>{l.title}</h3><p>{l.thesis}</p>{l.argument&&<div className="step"><strong>Argumento de la IA</strong><p>{l.argument}</p></div>}
+        <div className="counter"><strong>Objeción</strong><p>{l.objection}</p></div>
+        <div className="refs">{l.references.slice(0,2).map(ref=><Source key={ref.doc_id} item={ref}/>)}
+          {!l.references.length && <span className="amber">Sin artículo aplicable</span>}</div>
+        <Proof line={l}/>
+        <button disabled={busy} className="secondary" aria-pressed={choice===l.id} onClick={()=>select(l.id)}>{choice===l.id?"Línea elegida":"Elegir línea "+String.fromCharCode(65+i)}</button>
+      </article>)}</div>
+    <div className="decision panel">
+      <div className="kicker">02 · Decisión humana</div>
+      <h3>{line?.title || (deferred?"Decisión aplazada":"Aún no has elegido una línea")}</h3>
+      {(line||deferred) && <><label htmlFor="why">Motivo de tu decisión (opcional)</label>
+        <textarea id="why" disabled={busy} value={note} onChange={e=>setNote(e.target.value)} placeholder="Qué argumento te convence y qué objeción mantienes…" />
+        <p className="small">La nota se conserva en esta pantalla y en la descarga. No se envía al servidor ni se puntúa.</p></>}
+      {line&&!review && <p>La evaluación se aplica a los argumentos y las pruebas de esta línea.</p>}
+      <div className="row actions">
+        <button className="link" disabled={busy} onClick={()=>{select("");defer(!deferred)}}>{deferred?"Volver a elegir":"Ninguna · aplazar decisión"}</button>
+        {!deferred&&!review && <button className="primary" disabled={!line||busy} onClick={evaluate}>{busy?"Evaluando…":"Evaluar razonamiento"}</button>}
+        {(deferred||review) && <button className="secondary" onClick={save}>Descargar decisión</button>}
+      </div>
+      {problem && <p role="alert" className="warning">{problem}</p>}
+    </div>
+    {review&&line && <div ref={panel} tabIndex={-1} className="evaluation">
+      <div className="kicker">03 · Calidad del razonamiento</div><h2>{line.title}</h2>
+      <p>Se mide el respaldo de la línea elegida dentro del expediente. Las cifras no certifican la validez jurídica ni califican a la persona.</p>
+      <Score grade={review.EEE} flags={data.flags}/>
+      <div className={"finding "+(!allowed||review.gate.status!=="OK"?"warning":"positive")}>
+        <strong>{allowed&&review.gate.status==="OK"?"Supera los umbrales de evidencia":"NO_CONCLUYENTE"}</strong>
+        <p>{review.gate.reason?.split("; sin norma aplicable")[0]||(!allowed?data.gate.reason:"Comprueba que cada artículo respalda la aplicación al caso antes de decidir.")}</p>
+        {!!review.EEE.detail.sin_articulo.length && <><h4>Preguntas sin respaldo en esta línea</h4>
+          <ul>{review.EEE.detail.sin_articulo.map(q=><li key={q}>{q}</li>)}</ul></>}
+        {!!review.EEE.detail.flags_sin_remedio.length && <p>Alertas sin resolver · {review.EEE.detail.flags_sin_remedio.join(" · ")}</p>}
+      </div>
+      <details className="panel fold"><summary>Cómo se calcula cada nota</summary>
+        <p>La trazabilidad mide la proporción de citas identificables. La justificación divide las preguntas respaldadas entre todas las del caso, incluidas las que esta línea omite.</p>
+        <p>La ponderación promedia tres componentes con el mismo peso. Se comprueba que exista otra lectura, que se proponga una respuesta y qué parte de las alertas se atiende. Si no hay alertas, el último componente se considera cubierto.</p>
+        <p>El contraste se hace con «{review.EEE.detail.contraste}». Cada proporción se multiplica por cinco.</p>
+      </details>
+      <h3>Propuesta que has valorado</h3><p className="proposal">{line.proposal}</p>
+      <div className="row"><button className="link" onClick={()=>{document.querySelector(".choices")?.scrollIntoView()}}>Comparar otra línea</button><button className="secondary" onClick={save}>Descargar decisión</button></div>
+    </div>}
+    <Evidence data={data}/></>}
+  </div>
 }

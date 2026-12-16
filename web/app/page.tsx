@@ -1,61 +1,50 @@
 "use client";
 import React, { useState } from "react";
-import ResultView from "../components/ResultView";
+import ResultView, { Analysis, requestJSON } from "../components/ResultView";
 
-const API = process.env.NEXT_PUBLIC_API_BASE || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://lexdomus-pi.onrender.com" : "http://localhost:8000");
+const API = (process.env.NEXT_PUBLIC_API_BASE || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://lexdomus-pi.onrender.com" : "http://localhost:8000")).replace(/\/$/,"");
+const sample = "El Autor renuncia a todos sus derechos morales sobre la Obra y cede en exclusiva, worldwide, todos los derechos en cualquier soporte conocido o por conocerse.";
 
 export default function Page() {
   const [clause, setClause] = useState("");
-  const [juris, setJuris] = useState<"ES"|"EU"|"US"|"INT">("ES");
+  const [juris, setJuris] = useState("ES");
   const [loading, setLoading] = useState(false);
-  const [res, setRes] = useState<any>(null);
-  const [error, setError] = useState<string|null>(null);
-
+  const [res, setRes] = useState<Analysis|null>(null);
+  const [error, setError] = useState("");
+  function clear(){ setRes(null); setError(""); }
   async function analyze() {
-    setLoading(true); setError(null);
+    if (!clause.trim() || loading) return;
+    clear(); setLoading(true);
     try {
-      const r = await fetch(`${API}/analyze`, {
-        method: "POST",
-        headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({ clause, jurisdiction: juris })
-      });
-      if (!r.ok) throw new Error(await r.text());
-      const j = await r.json();
-      setRes(j);
-    } catch (e:any) {
-      setError(e.message || "Error");
-    } finally {
-      setLoading(false);
-    }
+      const data = await requestJSON<Analysis>(API+"/analyze", {clause, jurisdiction: juris});
+      if(!data.gate || !Array.isArray(data.per_node)) throw new Error("La respuesta está incompleta. Repite el análisis.");
+      setRes(data);
+    } catch (e) { setError(e instanceof Error ? e.message : "Error al analizar"); }
+    finally { setLoading(false); }
   }
-
-  return (
-    <main className="min-h-screen p-6 md:p-10 space-y-8">
-      <header className="max-w-5xl mx-auto">
-        <h1 className="text-3xl md:text-4xl font-semibold">LexDomus–PI · Demo</h1>
-        <p className="text-muted mt-2">RAGA+MCP · evidencia con pinpoint · razonamiento 1–5</p>
-      </header>
-
-      <section className="max-w-5xl mx-auto card p-6 rounded-2xl space-y-4">
-        <label className="text-sm text-muted">Pega aquí la cláusula</label>
-        <textarea value={clause} onChange={e=>setClause(e.target.value)}
-          className="w-full h-40 rounded-xl bg-black/20 p-3 outline-none border border-white/10"
-          placeholder="El Autor renuncia a todos sus derechos morales..." />
-        <div className="flex items-center gap-3">
-          <select value={juris} onChange={e=>setJuris(e.target.value as any)} className="bg-black/20 border border-white/10 rounded px-3 py-2">
-            <option value="ES">ES</option><option value="EU">EU</option><option value="US">US</option><option value="INT">INT</option>
-          </select>
-          <button onClick={analyze} disabled={loading || !clause.trim()}
-            className="rounded-xl px-4 py-2 bg-emerald-500/20 border border-emerald-400/30 hover:bg-emerald-500/30">
-            {loading ? "Analizando..." : "Analizar"}
-          </button>
-          {error && <span className="text-rose-300 text-sm">{error}</span>}
-        </div>
-      </section>
-
-      <section className="max-w-5xl mx-auto">
-        <ResultView data={res} />
-      </section>
-    </main>
-  );
+  return <main className="shell">
+    <header className="mast"><div className="identity"><span className="seal" aria-hidden="true">L</span>
+      <h1>LexDomus<span>–PI</span></h1></div><span className="kicker">Propiedad intelectual</span></header>
+    <div className="intro"><h2>Delibera sobre una cláusula</h2>
+      <p>Compara las líneas de razonamiento, elige una y revisa cómo se sostiene en las fuentes.</p></div>
+    <section className="entry panel">
+      <div className="row"><label htmlFor="clause">Cláusula de cesión o licencia</label>
+        {!clause && <button className="link" disabled={loading} onClick={()=>{clear();setClause(sample);setJuris("ES")}}>Probar un ejemplo</button>}
+        {clause && <button className="link" disabled={loading} onClick={()=>{clear();setClause("")}}>Limpiar</button>}
+      </div>
+      <textarea id="clause" disabled={loading} value={clause} onChange={e=>{clear(); setClause(e.target.value)}}
+        placeholder="Pega aquí la cláusula o prueba el ejemplo de derechos morales." />
+      <div className="row actions"><div className="control"><label htmlFor="country">Jurisdicción</label>
+        <select id="country" disabled={loading} value={juris} onChange={e=>{clear(); setJuris(e.target.value)}}>
+          <option value="ES">España · ES</option><option value="EU">Unión Europea · EU</option>
+          <option value="US">Estados Unidos · US</option><option value="INT">Internacional · INT</option>
+        </select></div>
+        <button className="primary" onClick={analyze} disabled={loading || !clause.trim()}>{loading ? "Analizando…" : "Analizar"}</button></div>
+      <p className="small">Demostración con textos ficticios. El servicio puede registrar la cláusula. Evita datos personales o confidenciales.</p>
+      {error && <p className="warning" role="alert">{error}</p>}
+      {loading && <p role="status" className="small">Consultando el corpus y contrastando las referencias…</p>}
+    </section>
+    {res && <ResultView data={res} api={API} clause={clause} jurisdiction={juris} />}
+    <footer>LexDomus–PI · Herramienta de apoyo a la deliberación. La decisión corresponde a quien revisa el caso.</footer>
+  </main>;
 }

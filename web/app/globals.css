@@ -1,6 +1,82 @@
 @import "tailwindcss";
-
-
-:root { --bg: #0b0d10; --card: #12151a; --ink: #e6e9ef; --muted: #9aa4b2; --accent: #6ee7b7; }
-html, body { background: var(--bg); color: var(--ink); }
-.card { background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.08); }
+:root{color-scheme:dark;--bg:#0d1115;--ink:#f2f3ef;--muted:#acb8bd;--dim:#8999a0;--accent:#92e3c9;--rule:#303a40;--amber:#f0c687}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.53 Arial,Helvetica,sans-serif}
+.shell{max-width:1180px;width:92%;margin:auto;padding:0 12px 54px}
+.mast,.identity,.row,.control,.refs,.flags,.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mast,.row{justify-content:space-between}
+.mast{padding:25px 0;border-bottom:1px solid var(--rule)}
+.identity{gap:12px}
+.seal,.letter{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;font:23px Georgia,serif;color:var(--accent);border:1px solid #44766a}
+.seal{background:var(--accent);color:#152522;font-weight:700}
+h1{font:25px Georgia,serif;letter-spacing:-.6px}
+h1 span,.kicker,.link,a,.refs a{color:var(--accent)}
+.kicker{font:600 12px/1.5 Arial,sans-serif;text-transform:uppercase;letter-spacing:.13em}
+.mast .kicker{color:var(--muted)}
+.intro{margin:36px 0 23px}
+h2{font:clamp(29px,3.8vw,42px)/1.13 Georgia,serif;letter-spacing:-.8px;margin:9px 0 11px;text-wrap:balance}
+h3{font-size:21px;font-weight:600;line-height:1.28;margin:14px 0 10px;letter-spacing:-.35px}
+h4{font-weight:600;margin-top:8px}
+p,.small,.refs{color:var(--muted)}
+p,li,.audit,code,.proposal{overflow-wrap:anywhere}
+.panel{background:#151b20;border:1px solid var(--rule);border-radius:16px;padding:24px}
+label,button,select{font-size:15px;font-weight:600}
+button,select,summary{cursor:pointer;transition:background .15s,color .15s}
+button:disabled,select:disabled{opacity:.48;cursor:default}
+.primary,.secondary,select{padding:11px 18px;border-radius:10px;font-weight:600;min-height:44px}
+.primary{background:var(--accent);color:#102a24;min-width:145px}
+.primary:not(:disabled):hover{background:#b4f1dc}
+.secondary,select{background:#1b2429;border:1px solid #415159;color:#dcf4ec}
+.secondary:not(:disabled):hover,select:hover{border-color:var(--accent)}
+.link:hover,a:hover,summary:hover{text-decoration:underline;text-underline-offset:4px}
+textarea{display:block;width:100%;margin:14px 0 17px;border-radius:12px;border:1px solid #38474e;padding:15px 17px;background:#0e1317;color:var(--ink);min-height:116px;font:inherit;line-height:1.55;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+textarea::placeholder{color:#8e9ba2}
+.entry .small{margin-top:15px}
+.small,.control label,.audit,.refs{font-size:13px;font-weight:400}
+.engine{margin-top:16px;color:#c0cec9;font-size:14px}
+.warning,.positive{padding:16px 19px;border-radius:11px;margin-top:16px}
+.warning,.amber{color:var(--amber)}
+.warning{background:#2b231c;border:1px solid #6f5636}
+.warning p,.positive p{color:inherit;margin-top:4px}
+.positive{background:#142c27;color:var(--accent);border:1px solid #355f55}
+.flags,.refs{gap:7px 12px}
+.flags{margin-top:14px}
+.flags span{background:#30271e;color:#f5d09d;font-size:13px;padding:4px 11px;border-radius:7px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.option{display:flex;flex-direction:column;min-width:0;padding:21px}
+.option h3{margin:17px 0 10px}
+.option p,.fold p,.decision p,.finding,.metric p{font-size:15px}
+.option.selected{background:#152824;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.option .secondary{margin-top:auto}
+.option.selected .secondary{background:var(--accent);color:#13322b}
+.counter{margin:16px 0;border-left:2px solid #657479;padding-left:13px;font-size:14px}
+.counter strong{color:#dbe1df}
+.counter p{margin-top:4px;font-size:14px}
+summary{font-size:15px;font-weight:600;line-height:1.5}
+.option details{margin:16px 0 19px}
+.step,.question{border-top:1px solid var(--rule);padding:14px 0 0;margin-top:14px;font-size:14px}
+.step p,.fold p,.step .refs,.question p{margin-top:7px}
+.decision,.evaluation,.fold{margin-top:20px}
+.decision h3{margin:9px 0 12px}
+.decision textarea{min-height:76px;margin:8px 0}
+.actions{margin-top:15px}
+.evaluation{scroll-margin:20px;margin-top:38px;outline:none}
+.metrics{margin:23px 0}
+.metric{background:linear-gradient(145deg,#192428,#13191d);padding:22px}
+.metric h4{font-size:20px;font-weight:500;letter-spacing:-.4px;margin-top:5px}
+.number{font:42px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;margin:10px 0 9px}
+.number small{font:18px Arial,sans-serif;color:var(--muted)}
+meter{display:block;height:10px;width:100%;margin-bottom:12px;border:0;background:none}
+meter::-webkit-meter-bar{height:5px;background:#3a454b;border:0}
+meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:4px}
+meter::-moz-meter-bar{background:var(--accent)}
+.finding ul{list-style:disc;margin:7px 0 8px;padding-left:21px}
+.proposal{padding:16px;background:#0f171b;border:1px solid var(--rule);border-radius:10px;margin:12px 0 18px;color:#cedad8}
+.prose{white-space:pre-wrap;margin:12px 0;font-size:15px;color:var(--muted)}
+.fold{padding:17px 20px}
+aside{margin-top:26px}
+.audit{margin-top:14px}
+footer{color:var(--dim);font-size:13px;margin-top:38px;padding-top:20px;border-top:1px solid var(--rule)}
+@media(max-width:900px){.choices{grid-template-columns:1fr}.option .secondary{align-self:flex-start}.metric{padding:16px}.metric h4{font-size:17px}}
+@media(max-width:640px){.shell{width:100%;padding:0 16px 32px}.mast{padding:17px 0}.mast .kicker{display:none}.intro{margin:24px 0 17px}.panel{padding:16px}.grid3{grid-template-columns:1fr;gap:12px}.actions{align-items:stretch;flex-direction:column}.control{justify-content:space-between;gap:6px}.control select{font-size:14px;padding:8px 10px}.option .secondary{align-self:stretch}.metric{display:grid;grid-template-columns:1fr auto;align-items:center}.metric h4{grid-row:2;margin:0}.metric .number{grid-column:2;grid-row:1/3;font-size:34px;margin:0}.metric p,meter{grid-column:1/-1}meter{margin:10px 0 6px}.entry .row{gap:9px}.entry .row label{font-size:14px}.letter{font-size:19px}.link{min-height:38px}.decision label{font-size:14px}textarea{min-height:140px}}
