@@ -10,8 +10,8 @@
 - **verdiktia/**: descomposición de la cláusula en preguntas, cada una con el artículo que la gobierna (Planner / Devil’s Advocate).
 - **lex_domus/**: recuperación BM25 sobre el corpus oficial troceado por artículos, más el artículo anclado de cada pregunta, con los filtros de `policy.yaml` (fuente, jurisdicción, cita con artículo). La búsqueda densa (FAISS) no está activa.
 - **metrics_eee/**: EEE (T trazabilidad, J justificación, P ponderación) y *ledger* JSONL encadenado con sha256.
-- **app/**: pipeline y puerta EEE (`OK` / `NO_CONCLUYENTE` con motivo).
-- **api/**: API FastAPI (`/analyze`, `/health`).
+- **app/**: pipeline, puerta EEE (`OK` / `NO_CONCLUYENTE` con motivo) y registro de los actos humanos (primera lectura, segunda lectura y firma).
+- **api/**: API FastAPI (`/analyze`, `/evaluate`, `/acts`, `/health`).
 - **web/**: interfaz Next.js.
 - **policies/**: `policy.yaml` (fuentes, vigencia, jurisdicción, privacidad).
 - **prompts/**: plantillas de *prompting* por agente.

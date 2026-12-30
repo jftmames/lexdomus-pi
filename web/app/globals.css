@@ -105,3 +105,14 @@ footer{color:var(--dim);font-size:13px;margin-top:38px;padding-top:20px;border-t
 .sliders b{color:var(--accent)}
 input[type=range]{accent-color:var(--accent);width:100%;cursor:pointer;margin:8px 0}
 @media(max-width:640px){.sliders{grid-template-columns:1fr}.review .verdict button,.bench form label{width:100%}.review .audit-step{padding:12px}.bench form{gap:4px}.review input,.review select,.review textarea{font-size:16px}.mast .refs{gap:10px 14px;font-size:14px}}
+
+.draft{margin:12px 0 18px}
+.draft .proposal{margin:0;border-style:dashed;border-top-left-radius:0}
+.draft-tag{display:inline-block;font:600 11px/1.5 Arial,sans-serif;text-transform:uppercase;letter-spacing:.11em;color:var(--amber);background:#2b231c;border:1px dashed #6f5636;border-bottom:0;border-radius:7px 7px 0 0;padding:3px 10px}
+.review .signature{margin:30px 0 16px;padding-top:24px;border-top:1px solid var(--rule)}
+.signature .signed{border-color:var(--accent);color:var(--ink)}
+.signature .actions button{margin:6px 0}
+.deed{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;margin:16px 0;font-size:15px}
+.deed dt{color:var(--dim);font-weight:600}
+.deed dd{color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:640px){.deed{grid-template-columns:1fr;gap:2px}.deed dd{margin-bottom:10px}}

@@ -64,7 +64,7 @@ export default function Workshop(){
  const calculation=n===null?"":"P("+n+") = "+n+"² + "+n+" + 41 = "+value+(divisor?" = "+divisor+" × "+value/divisor:" es primo por división de prueba");
  return <main className="shell">
   <header className="mast"><a className="identity" href="/"><span className="seal">L</span>LexDomus–PI</a>
-    <div className="refs"><a href="#capacidad">Simular la abundancia</a><a href="/revision">Segunda lectura</a></div></header>
+    <div className="refs"><a href="#capacidad">Simular la abundancia</a><a href="/revision">Segunda lectura y firma</a></div></header>
   <div className="intro"><div className="kicker">Laboratorio académico · Matemáticas</div>
    <h1 className="large">De una respuesta a un resultado compartido</h1>
    <p>Simulamos tres respuestas de una IA. Una confunde un patrón con una demostración. Tu tarea es comprobar, explicar y decidir qué merece pasar a otro lector.</p></div>

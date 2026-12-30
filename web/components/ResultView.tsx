@@ -1,6 +1,7 @@
 "use client";
 import React, {useRef, useState} from "react";
 import HumanReview from "./Review";
+import Draft from "./Draft";
 
 type Ref = {doc_id:string; ref_label:string; ref_url:string; line_start:number; line_end:number; anchor?:string; title?:string; source?:string; jurisdiction?:string};
 type Step = {index:number; question:string; reason:string; action:string; documents:string[]};
@@ -45,7 +46,7 @@ function Proof({line}:{line:Line}){
         return item?<Source key={id} item={item}/>:null;
       }):<span className="amber">Falta una norma aplicable en el corpus.</span>}</div>
     </div>)}
-    <p className="proposal">{line.proposal}</p></details>;
+    <Draft>{line.proposal}</Draft></details>;
 }
 function Score({grade,flags}:{grade:Grade;flags:string[]}){
   const d=grade.detail;
@@ -78,7 +79,7 @@ function Evidence({data}:{data:Analysis}){
       <div className="prose">{data.opinion?.analysis_md}</div>
       {data.opinion?.pros?.map((t,i)=><p key={i}><strong>A favor. </strong>{t}</p>)}
       {data.opinion?.cons?.map((t,i)=><p key={i}><strong>Objeción. </strong>{t}</p>)}
-      {data.alternative_clause && <p className="proposal">{data.alternative_clause}</p>}
+      {data.alternative_clause && <Draft>{data.alternative_clause}</Draft>}
     </details>
     <div className="small audit">{data.engine==="LLM"?"Borrador por modelo de lenguaje":"Borrador por reglas"} · {Math.round(data.latency_ms)} ms ·
       {data.log?.status==="ok"?<span> Huella del análisis {data.log.storage==="instance"?"(registro temporal)":""} <code>{data.log.hash}</code></span>:" Registro del análisis no disponible"}</div>
@@ -161,7 +162,7 @@ export default function ResultView({data,clause,jurisdiction,api}:{data:Analysis
       <p><a href="#human">Pasar al contraste humano</a></p><p>Se mide el respaldo de la línea elegida dentro del expediente. Las cifras no certifican la validez jurídica ni califican a la persona.</p>
       <Score grade={review.EEE} flags={data.flags}/>
       <div className={"finding "+(!allowed||review.gate.status!=="OK"?"warning":"positive")}>
-        <strong>{allowed&&review.gate.status==="OK"?"Supera el control automático. Pendiente de validación humana":"NO_CONCLUYENTE"}</strong>
+        <strong>{allowed&&review.gate.status==="OK"?"Supera el control automático. Pendiente de validación humana y de firma":"NO_CONCLUYENTE"}</strong>
         <p>{review.gate.reason?.split("; sin norma aplicable")[0]||(!allowed?data.gate.reason:"Comprueba que cada artículo respalda la aplicación al caso antes de decidir.")}</p>
         {!!review.EEE.detail.sin_articulo.length && <><h4>Preguntas sin respaldo en esta línea</h4>
           <ul>{review.EEE.detail.sin_articulo.map(q=><li key={q}>{q}</li>)}</ul></>}
@@ -172,7 +173,7 @@ export default function ResultView({data,clause,jurisdiction,api}:{data:Analysis
         <p>La ponderación promedia tres componentes con el mismo peso. Se comprueba que exista otra lectura, que se proponga una respuesta y qué parte de las alertas se atiende. Si no hay alertas, el último componente se considera cubierto.</p>
         <p>El contraste se hace con «{review.EEE.detail.contraste}». Cada proporción se multiplica por cinco.</p>
       </details>
-      <h3>Propuesta que has valorado</h3><p className="proposal">{line.proposal}</p>
+      <h3>Propuesta que has valorado</h3><Draft>{line.proposal}</Draft>
       <div className="row"><button className="link" onClick={()=>{document.querySelector(".choices")?.scrollIntoView()}}>Comparar otra línea</button><button className="secondary" onClick={save}>Descargar selección</button></div>
       <div id="human"><HumanReview key={review.case_id+choice} dossier={{
         id:review.case_id+"-"+choice,field:"Propiedad intelectual · "+jurisdiction, problem:clause, title:line.title,

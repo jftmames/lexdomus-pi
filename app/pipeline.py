@@ -311,6 +311,9 @@ def _write_log(append_log, clause, jurisdiction, result):
     if append_log is None:
         return {"status": "error", "reason": "metrics_eee.logger no disponible"}
     record = {
+        # El registro guarda dos clases de entrada: análisis de la máquina y
+        # actos humanos (app/acts.py). Cada una dice cuál es.
+        "type": "analysis",
         "input": {"clause": clause, "jurisdiction": jurisdiction},
         "output": {
             "EEE": {k: result["EEE"].get(k) for k in ("T", "J", "P")},

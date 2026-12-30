@@ -1,9 +1,10 @@
 # api/main.py
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from time import perf_counter
 from pathlib import Path
+from typing import Literal, Optional
 import sys, os
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,5 +89,29 @@ def evaluate(body: ReviewIn):
         raise HTTPException(status_code=409, detail="El análisis ha cambiado. Vuelve a analizar la cláusula.")
     try:
         return evaluate_choice(result, body.choice, load_policy())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class ActIn(BaseModel):
+    # Solo huellas y decisiones. Cualquier otro campo se rechaza: el servidor
+    # no recibe el texto de las revisiones ni quién las hace.
+    model_config = ConfigDict(extra="forbid")
+    dossier: str = Field(pattern=r"^[A-Za-z0-9_.\-]{1,120}$")
+    kind: Literal["primera_lectura", "segunda_lectura", "firma"]
+    decision: str = Field(max_length=20)
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    prev: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+@app.post("/acts")
+def acts(body: ActIn):
+    """Constancia de un acto humano (primera lectura, segunda lectura o firma)
+    en el registro encadenado. El contenido del acto se queda con quien lo hace."""
+    from app.acts import ActRefused, record_act
+    try:
+        return record_act(body.dossier, body.kind, body.decision, body.digest, body.prev)
+    except ActRefused as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

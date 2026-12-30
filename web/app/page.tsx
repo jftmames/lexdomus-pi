@@ -2,8 +2,8 @@
 import React, { useState } from "react";
 import { useReady } from "../components/useReady";
 import ResultView, { Analysis, requestJSON } from "../components/ResultView";
+import { API } from "../components/api";
 
-const API = (process.env.NEXT_PUBLIC_API_BASE || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://lexdomus-pi.onrender.com" : "http://localhost:8000")).replace(/\/$/,"");
 const sample = "El Autor renuncia a todos sus derechos morales sobre la Obra y cede en exclusiva, worldwide, todos los derechos en cualquier soporte conocido o por conocerse.";
 
 export default function Page() {
@@ -26,9 +26,9 @@ export default function Page() {
   }
   return <main className="shell">
     <header className="mast"><div className="identity"><span className="seal" aria-hidden="true">L</span>
-      <h1>LexDomus<span>–PI</span></h1></div><nav className="refs"><a href="/taller">Taller matemático</a><a href="/revision">Segunda lectura</a></nav></header>
+      <h1>LexDomus<span>–PI</span></h1></div><nav className="refs"><a href="/taller">Taller matemático</a><a href="/revision">Segunda lectura y firma</a></nav></header>
     <div className="intro"><h2>Delibera sobre una cláusula</h2>
-      <p>Elige una línea de razonamiento, examina sus fuentes y decide si resiste una segunda lectura.</p></div>
+      <p>Elige una línea de razonamiento, examina sus fuentes y decide si resiste una segunda lectura. Hasta que la firmas y respondes de ella, es un borrador.</p></div>
     <section className="entry panel">
       <div className="row"><label htmlFor="clause">Cláusula de cesión o licencia</label>
         {!clause && <button className="link" disabled={!ready || loading} onClick={()=>{clear();setClause(sample);setJuris("ES")}}>Probar un ejemplo</button>}
@@ -52,6 +52,6 @@ export default function Page() {
       <h3>¿Bastan cuarenta aciertos para aceptar una conjetura?</h3>
       <p>Busca un contraejemplo, entrega tu explicación a otra persona y calcula cuántas propuestas puede revisar un equipo.</p>
       <a href="/taller">Abrir el taller matemático</a></section>
-    <footer>LexDomus–PI · Herramienta de apoyo a la deliberación. La decisión corresponde a quien revisa el caso.</footer>
+    <footer>LexDomus–PI · Herramienta de apoyo a la deliberación. La decisión y la firma corresponden a quien revisa el caso.</footer>
   </main>;
 }

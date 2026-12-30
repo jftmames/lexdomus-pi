@@ -1,6 +1,10 @@
-import json, hashlib, time
+import json, hashlib, threading, time
 from pathlib import Path
 from typing import Dict, Any, Optional
+
+
+# Dos peticiones a la vez no deben leer el mismo último eslabón.
+_LOCK = threading.Lock()
 
 
 def _hash_record(rec: Dict[str, Any], prev_hash: Optional[str] = None) -> str:
@@ -31,15 +35,16 @@ def last_hash(path: str) -> Optional[str]:
 def append_log(path: str, record: Dict[str, Any], prev_hash: Optional[str] = None) -> str:
     """Añade un registro encadenado: cada hash incluye el del registro anterior.
     Si no se pasa prev_hash, se toma del final del fichero."""
-    if prev_hash is None:
-        prev_hash = last_hash(path)
-    record['ts'] = int(time.time())
-    record['prev_hash'] = prev_hash
-    h = _hash_record(record, prev_hash)
-    record['hash'] = h
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    with _LOCK:
+        if prev_hash is None:
+            prev_hash = last_hash(path)
+        record['ts'] = int(time.time())
+        record['prev_hash'] = prev_hash
+        h = _hash_record(record, prev_hash)
+        record['hash'] = h
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
     return h
 
 

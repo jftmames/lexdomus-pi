@@ -38,6 +38,16 @@ Qué cambia y por qué. Todo está cubierto por `tests/test_gate.py` (`python -m
 - Las evaluaciones automáticas (insignia, casos frontera, evaluación con LLM) ya no escriben en el ledger, que queda para los análisis reales. La insignia se ha recalculado con el sistema actual: 80 %.
 - `tests/test_corpus.py` comprueba que no queda ruido web, que cada fragmento tiene etiqueta y enlace, y que la búsqueda encuentra el artículo correcto (LPI 14, LPI 43, Berna 6bis, InfoSoc 2, 17 USC §201).
 
+## 7. La firma del titular (30 de diciembre, rama `feat/firma-titular`)
+Hasta aquí el circuito terminaba en «aceptar con límites» y nadie quedaba como responsable del resultado. Ahora termina en una firma. Es el tercer pilar del test de «Why AI Cannot Sign» (Checa Prieto y Fernández Tamames), la firma como compromiso: quién soporta las consecuencias y qué tiene que perder.
+- `web/components/Review.tsx`: tras una segunda lectura que acepta, firma el titular, que es quien hizo la primera lectura. Dice en calidad de qué firma, qué asume y para qué uso, qué deja fuera, ante quién responde y qué se juega, y escribe «Firmo y respondo». Puede no firmar, con motivo. El documento final (`.md`) y su acta (`.json`) solo se generan con firma. Antes, todo texto propuesto lleva la marca «Borrador sin firma» (`web/components/Draft.tsx`).
+- Las tres huellas van encadenadas: la de la segunda lectura incluye la de la primera y la de la firma incluye la de la segunda. `/revision` abre también un expediente aceptado, para firmarlo, o uno ya firmado, para comprobar sus tres huellas.
+- `app/acts.py` y `POST /acts`: cada acto humano se añade al mismo ledger encadenado que los análisis. Solo se guardan la huella y la decisión, sin texto ni identificadores. Si el ledger conserva el acto anterior, exige el orden (no hay firma sin segunda lectura que acepte, ni segunda lectura sin remisión) y admite una sola decisión de firma por segunda lectura. Si no lo conserva, anota el acto con `prev_known: false`.
+- `metrics_eee/logger.py`: leer el último eslabón y añadir el siguiente es una sola operación, para que dos peticiones simultáneas no rompan la cadena.
+- `tests/test_acts.py` cubre el circuito, el orden, la firma única (también con firmas simultáneas) y que la API rechaza texto libre.
+
 ## Pendiente
+- La firma no autentica a nadie: los identificadores son declarados y las huellas prueban que el contenido no ha cambiado, no quién firmó. Falta identidad verificada (cuenta o certificado).
+- En Render y Vercel el ledger vive lo que vive la instancia (`storage: "instance"`). La constancia de los actos es temporal hasta que tenga almacenamiento estable.
 - `eu_infosoc_full.txt` sigue vacío porque EUR-Lex bloquea la descarga automática; se usa `eu_infosoc.txt`, que sí tiene el texto.
 - Búsqueda densa (FAISS) y reordenación: no activas (el servidor gratuito de Render no tiene memoria para los modelos).
